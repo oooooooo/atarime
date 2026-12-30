@@ -220,6 +220,15 @@ HRESULT TipRangeUtil::GetInputScopes(ITfRange* range, TfEditCookie read_cookie,
   return S_OK;
 }
 
+bool TipRangeUtil::HasPageUrl(ITfRange* range, TfEditCookie read_cookie) {
+  wil::unique_variant variant;
+  if (FAILED(GetReadOnlyAppProperty(range, read_cookie, GUID_PROP_URL,
+                                    variant.reset_and_addressof()))) {
+    return false;
+  }
+  return variant.vt == VT_BSTR && ::SysStringLen(variant.bstrVal) > 0;
+}
+
 HRESULT TipRangeUtil::IsVerticalWriting(ITfRange* range,
                                         TfEditCookie read_cookie,
                                         bool* vertical_writing) {

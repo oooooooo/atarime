@@ -30,6 +30,7 @@
 #ifndef MOZC_WIN32_BASE_CONFIG_SNAPSHOT_H_
 #define MOZC_WIN32_BASE_CONFIG_SNAPSHOT_H_
 
+#include <string>
 #include <vector>
 
 #include "session/key_info_util.h"
@@ -52,6 +53,10 @@ class ConfigSnapshot {
   ConfigSnapshot& operator=(const ConfigSnapshot&) = delete;
 
   static bool Get(Info* info);
+
+  // Returns the executable names registered in Config::ime_off_apps. They are
+  // read once per process.
+  static const std::vector<std::string>& GetImeOffApps();
 };
 
 }  // namespace win32

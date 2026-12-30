@@ -260,6 +260,11 @@
         <translation>カーソル周辺に入力モードを表示する</translation>
     </message>
     <message>
+        <location filename="config_dialog.ui" line="822"/>
+        <source>Turn off IME in these applications, separated by ; (from new applications)</source>
+        <translation>IME を OFF にするアプリ（; で区切る。新しく起動したアプリから有効）</translation>
+    </message>
+    <message>
         <location filename="config_dialog.ui" line="809"/>
         <source>Suggest</source>
         <translation>サジェスト</translation>

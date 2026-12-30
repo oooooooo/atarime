@@ -205,6 +205,9 @@ ConfigDialog::ConfigDialog()
   if constexpr (!port::IsWindows()) {
     // Mode indicator is available only on Windows.
     useModeIndicator->hide();
+    // Turning off the IME by application is available only on Windows.
+    imeOffAppsLabel->hide();
+    imeOffAppsLineEdit->hide();
   }
 
   // Reset texts explicitly for translations.
@@ -250,6 +253,8 @@ ConfigDialog::ConfigDialog()
           SLOT(EnableApplyButton()));
   Connect(findChildren<QSpinBox*>(), SIGNAL(editingFinished()), this,
           SLOT(EnableApplyButton()));
+  QObject::connect(imeOffAppsLineEdit, SIGNAL(textEdited(QString)), this,
+                   SLOT(EnableApplyButton()));
   // 'Apply' button is disabled on launching.
   configDialogButtonBox->button(QDialogButtonBox::Apply)->setEnabled(false);
 
@@ -557,6 +562,12 @@ void ConfigDialog::ConvertFromProto(const config::Config& config) {
 
   SET_CHECKBOX(useModeIndicator, use_mode_indicator);
 
+  QStringList ime_off_apps;
+  for (const std::string& name : config.ime_off_apps().process_names()) {
+    ime_off_apps.append(QString::fromStdString(name));
+  }
+  imeOffAppsLineEdit->setText(ime_off_apps.join("; "));
+
   // tab4
   SET_CHECKBOX(historySuggestCheckBox, use_history_suggest);
   SET_CHECKBOX(dictionarySuggestCheckBox, use_dictionary_suggest);
@@ -631,6 +642,13 @@ void ConfigDialog::ConvertToProto(config::Config* config) const {
   GET_CHECKBOX(useJapaneseLayout, use_japanese_layout);
 
   GET_CHECKBOX(useModeIndicator, use_mode_indicator);
+
+  config->mutable_ime_off_apps()->clear_process_names();
+  for (const QString& name : imeOffAppsLineEdit->text().split(';')) {
+    if (const QString trimmed = name.trimmed(); !trimmed.isEmpty()) {
+      config->mutable_ime_off_apps()->add_process_names(trimmed.toStdString());
+    }
+  }
 
   uint32_t auto_conversion_key = 0;
   if (kutenCheckBox->isChecked()) {

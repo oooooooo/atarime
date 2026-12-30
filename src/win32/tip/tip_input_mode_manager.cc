@@ -201,9 +201,7 @@ void TipInputModeManager::OnInitialize(bool system_open_close_mode,
 
 TipInputModeManager::Action TipInputModeManager::OnSetFocus(
     bool system_open_close_mode, DWORD system_conversion_mode,
-    absl::Span<const InputScope> input_scopes) {
-  const StatePair prev_effective = mozc_state_;
-
+    absl::Span<const InputScope> input_scopes, bool force_off) {
   indicator_visibility_tracker_.OnMoveFocusedWindow();
 
   std::vector<InputScope> new_input_scopes(input_scopes.begin(),
@@ -219,7 +217,17 @@ TipInputModeManager::Action TipInputModeManager::OnSetFocus(
   }
 
   input_scope_ = std::move(new_input_scopes);
-  mozc_state_ = GetOverriddenState(tsf_state_, input_scopes);
+  force_off_ = force_off;
+  return UpdateEffectiveState();
+}
+
+TipInputModeManager::Action TipInputModeManager::UpdateEffectiveState() {
+  const StatePair prev_effective = mozc_state_;
+
+  mozc_state_ = GetOverriddenState(tsf_state_, input_scope_);
+  if (force_off_) {
+    mozc_state_.open_close = false;
+  }
   if ((mozc_state_.open_close != prev_effective.open_close) ||
       (mozc_state_.conversion_mode != prev_effective.conversion_mode)) {
     indicator_visibility_tracker_.OnChangeInputMode();
@@ -233,6 +241,11 @@ TipInputModeManager::Action TipInputModeManager::OnChangeOpenClose(
   const bool prev_open = mozc_state_.open_close;  // effective on/off
 
   tsf_state_.open_close = new_open_close_mode;
+  if (force_off_ && new_open_close_mode) {
+    // This is likely the state shared by another application. The user's key
+    // comes through OnReceiveCommand() instead.
+    return kDoNothing;
+  }
   if (prev_open != new_open_close_mode) {
     mozc_state_.open_close = new_open_close_mode;
     indicator_visibility_tracker_.OnChangeInputMode();
@@ -264,30 +277,25 @@ TipInputModeManager::Action TipInputModeManager::OnChangeConversionMode(
 }
 
 TipInputModeManager::Action TipInputModeManager::OnChangeInputScope(
-    absl::Span<const InputScope> input_scopes) {
-  const StatePair prev_effective = mozc_state_;
-
+    absl::Span<const InputScope> input_scopes, bool force_off) {
   std::vector<InputScope> new_input_scopes(input_scopes.begin(),
                                            input_scopes.end());
   Dedup(&new_input_scopes);
-  if (new_input_scopes == input_scope_) {
+  if (new_input_scopes == input_scope_ && force_off == force_off_) {
     // The same input scope is specified. Use the previous mode.
     return kDoNothing;
   }
 
   input_scope_ = std::move(new_input_scopes);
-  mozc_state_ = GetOverriddenState(tsf_state_, input_scopes);
-  if ((mozc_state_.open_close != prev_effective.open_close) ||
-      (mozc_state_.conversion_mode != prev_effective.conversion_mode)) {
-    indicator_visibility_tracker_.OnChangeInputMode();
-    return kUpdateUI;
-  }
-  return kDoNothing;
+  force_off_ = force_off;
+  return UpdateEffectiveState();
 }
 
 bool TipInputModeManager::HasPrivateInputScope() const {
   return absl::c_contains(input_scope_, IS_PRIVATE);
 }
+
+bool TipInputModeManager::IsForceOffField() const { return force_off_; }
 
 bool TipInputModeManager::GetEffectiveOpenClose() const {
   return mozc_state_.open_close;

@@ -30,9 +30,11 @@
 #ifndef MOZC_WIN32_TIP_TIP_EDIT_SESSION_IMPL_H_
 #define MOZC_WIN32_TIP_TIP_EDIT_SESSION_IMPL_H_
 
+#include <inputscope.h>
 #include <msctf.h>
 #include <windows.h>
 
+#include "absl/types/span.h"
 #include "protocol/commands.pb.h"
 #include "win32/tip/tip_text_service.h"
 
@@ -61,6 +63,11 @@ class TipEditSessionImpl {
   static HRESULT OnEndEdit(TipTextService* text_service, ITfContext* context,
                            TfEditCookie write_cookie,
                            ITfEditRecord* edit_record);
+
+  // Returns true if the IME should be off in the field |range| belongs to.
+  // |range| can be nullptr if the application does not provide it.
+  static bool ShouldTurnOffIme(ITfRange* range, TfEditCookie read_cookie,
+                               absl::Span<const InputScope> input_scopes);
 
   // A core logic of response handler. This function does
   // - Updates composition string.

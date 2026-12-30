@@ -751,6 +751,11 @@ class TipTextServiceImpl
       return S_OK;
     }
     TipUiHandler::OnFocusChange(this, document_manager.get());
+    // Coming back from another window does not change the logical focus, but the
+    // IME has to be turned off again.
+    if (GetThreadContext()->GetInputModeManager()->IsForceOffField()) {
+      TipEditSession::OnSetFocusAsync(this, document_manager.get());
+    }
     return S_OK;
   }
   STDMETHODIMP OnKillThreadFocus() override {

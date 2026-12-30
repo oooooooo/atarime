@@ -54,6 +54,7 @@ mozc_cc_library(
         "//config:config_handler",
         "//protocol:config_cc_proto",
         "//session:key_info_util",
+        "@com_google_absl//absl/base:no_destructor",
     ],
 )
 

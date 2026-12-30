@@ -316,6 +316,67 @@ TEST(TipInputModeManagerTest, InputScopeOnSetFocus_GitHubIssue826) {
             commands::HIRAGANA);
 }
 
+TEST(TipInputModeManagerTest, ForceOffUntilNextField) {
+  TipInputModeManager input_mode_manager(GetThreadLocalMode());
+  input_mode_manager.OnInitialize(true, kNativeHiragana);
+
+  // Moving to a field where the IME must be off.
+  EXPECT_EQ(input_mode_manager.OnSetFocus(true, kNativeHiragana, {}, true),
+            TipInputModeManager::kUpdateUI);
+  EXPECT_FALSE(input_mode_manager.GetEffectiveOpenClose());
+  EXPECT_TRUE(input_mode_manager.GetTsfOpenClose());
+
+  // Moving to a normal field restores the previous state.
+  EXPECT_EQ(input_mode_manager.OnSetFocus(true, kNativeHiragana, {}, false),
+            TipInputModeManager::kUpdateUI);
+  EXPECT_TRUE(input_mode_manager.GetEffectiveOpenClose());
+}
+
+TEST(TipInputModeManagerTest, UserCanTurnOnAfterForceOff) {
+  TipInputModeManager input_mode_manager(GetThreadLocalMode());
+  input_mode_manager.OnInitialize(true, kNativeHiragana);
+  input_mode_manager.OnSetFocus(true, kNativeHiragana, {}, true);
+
+  input_mode_manager.OnReceiveCommand(true, commands::HIRAGANA,
+                                      commands::HIRAGANA);
+  // This is called on every edit in the same field.
+  input_mode_manager.OnChangeInputScope({}, true);
+  EXPECT_TRUE(input_mode_manager.GetEffectiveOpenClose());
+
+  // Coming back to the field turns it off again.
+  input_mode_manager.OnSetFocus(true, kNativeHiragana, {}, true);
+  EXPECT_FALSE(input_mode_manager.GetEffectiveOpenClose());
+}
+
+TEST(TipInputModeManagerTest, StateSharedByAnotherAppDoesNotCancelForceOff) {
+  TipInputModeManager input_mode_manager(GetThreadLocalMode());
+  input_mode_manager.OnInitialize(false, kNativeHiragana);
+  input_mode_manager.OnSetFocus(false, kNativeHiragana, {}, true);
+
+  // Windows shares the open/close state among applications, and can notify it
+  // after the focus moved.
+  EXPECT_EQ(input_mode_manager.OnChangeOpenClose(true),
+            TipInputModeManager::kDoNothing);
+  EXPECT_FALSE(input_mode_manager.GetEffectiveOpenClose());
+
+  // The next normal field uses the shared state.
+  input_mode_manager.OnSetFocus(true, kNativeHiragana, {}, false);
+  EXPECT_TRUE(input_mode_manager.GetEffectiveOpenClose());
+}
+
+TEST(TipInputModeManagerTest, ForceOffChangesWithoutFocusEvent) {
+  TipInputModeManager input_mode_manager(GetThreadLocalMode());
+  input_mode_manager.OnInitialize(true, kNativeHiragana);
+  input_mode_manager.OnSetFocus(true, kNativeHiragana, {}, false);
+
+  EXPECT_EQ(input_mode_manager.OnChangeInputScope({}, true),
+            TipInputModeManager::kUpdateUI);
+  EXPECT_FALSE(input_mode_manager.GetEffectiveOpenClose());
+  EXPECT_EQ(input_mode_manager.OnChangeInputScope({}, false),
+            TipInputModeManager::kUpdateUI);
+  EXPECT_TRUE(input_mode_manager.GetEffectiveOpenClose());
+}
+
 TEST(TipInputModeManagerTest, HasPrivateInputScope) {
   TipInputModeManager input_mode_manager(GetThreadLocalMode());
 

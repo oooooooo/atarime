@@ -153,7 +153,9 @@ class AsyncSetFocusEditSessionImpl final
       return E_FAIL;
     }
     const auto action = thread_context->GetInputModeManager()->OnSetFocus(
-        TipStatus::IsOpen(thread_manager), system_input_mode, input_scopes);
+        TipStatus::IsOpen(thread_manager), system_input_mode, input_scopes,
+        TipEditSessionImpl::ShouldTurnOffIme(selection_range.get(), read_cookie,
+                                             input_scopes));
     if (action == TipInputModeManager::kUpdateUI) {
       TipEditSessionImpl::UpdateUI(text_service_.get(), context_.get(),
                                    read_cookie);

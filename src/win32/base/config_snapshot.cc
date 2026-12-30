@@ -32,7 +32,10 @@
 #include <algorithm>
 #include <cstddef>
 #include <memory>
+#include <string>
+#include <vector>
 
+#include "absl/base/no_destructor.h"
 #include "config/config_handler.h"
 #include "protocol/commands.pb.h"
 #include "protocol/config.pb.h"
@@ -96,6 +99,17 @@ bool ConfigSnapshot::Get(Info* info) {
     info->direct_mode_keys[i] = cached_snapshot.direct_mode_keys[i];
   }
   return true;
+}
+
+// static
+const std::vector<std::string>& ConfigSnapshot::GetImeOffApps() {
+  static const absl::NoDestructor<std::vector<std::string>> apps([] {
+    const std::shared_ptr<const Config> config =
+        config::ConfigHandler::GetSharedConfig();
+    const auto& names = config->ime_off_apps().process_names();
+    return std::vector<std::string>(names.begin(), names.end());
+  }());
+  return *apps;
 }
 
 }  // namespace win32

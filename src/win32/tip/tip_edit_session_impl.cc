@@ -37,16 +37,23 @@
 
 #include <cstdint>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
+#include "absl/algorithm/container.h"
+#include "absl/base/no_destructor.h"
 #include "absl/log/check.h"
+#include "absl/types/span.h"
+#include "base/file_util.h"
 #include "base/util.h"
 #include "base/win32/com.h"
 #include "base/win32/wide_char.h"
 #include "client/client_interface.h"
 #include "protocol/commands.pb.h"
+#include "win32/base/config_snapshot.h"
 #include "win32/base/conversion_mode_util.h"
+#include "win32/base/ime_off_policy.h"
 #include "win32/base/input_state.h"
 #include "win32/base/string_util.h"
 #include "win32/tip/tip_composition_util.h"
@@ -482,6 +489,12 @@ HRESULT DoEditSessionAfterComposition(TipTextService* text_service,
   return UpdatePrivateContext(text_service, context, write_cookie, output);
 }
 
+std::string GetProcessName() {
+  wchar_t path[MAX_PATH] = {};
+  const DWORD length = ::GetModuleFileNameW(nullptr, path, MAX_PATH);
+  return FileUtil::Basename(WideToUtf8(std::wstring_view(path, length)));
+}
+
 HRESULT OnEndEditImpl(TipTextService* text_service, ITfContext* context,
                       TfEditCookie write_cookie, ITfEditRecord* edit_record,
                       bool* update_ui) {
@@ -506,7 +519,9 @@ HRESULT OnEndEditImpl(TipTextService* text_service, ITfContext* context,
                                           &input_scopes);
     TipInputModeManager* input_mode_manager =
         text_service->GetThreadContext()->GetInputModeManager();
-    const auto actions = input_mode_manager->OnChangeInputScope(input_scopes);
+    const auto actions = input_mode_manager->OnChangeInputScope(
+        input_scopes, TipEditSessionImpl::ShouldTurnOffIme(
+                          selection_range.get(), write_cookie, input_scopes));
     if (actions == TipInputModeManager::kUpdateUI) {
       *update_ui = true;
     }
@@ -634,6 +649,18 @@ HRESULT TipEditSessionImpl::OnCompositionTerminated(
                                                        write_cookie, output);
   UpdateUI(text_service, context, write_cookie);
   return result;
+}
+
+bool TipEditSessionImpl::ShouldTurnOffIme(
+    ITfRange* range, TfEditCookie read_cookie,
+    absl::Span<const InputScope> input_scopes) {
+  static const absl::NoDestructor<std::string> process_name(GetProcessName());
+  return win32::ShouldTurnOffIme(
+      {.process_name = *process_name,
+       .is_search_field = absl::c_contains(input_scopes, IS_SEARCH),
+       .has_page_url = range != nullptr &&
+                       TipRangeUtil::HasPageUrl(range, read_cookie)},
+      ConfigSnapshot::GetImeOffApps());
 }
 
 HRESULT TipEditSessionImpl::UpdateContext(TipTextService* text_service,

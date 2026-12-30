@@ -107,11 +107,15 @@ class TipInputModeManager : public TipInputModeManagerImpl {
   NotifyActionSet OnReceiveCommand(bool mozc_open_close_mode,
                                    commands::CompositionMode mozc_logical_mode,
                                    commands::CompositionMode mozc_visible_mode);
+  // If `force_off` is true, the effective state gets off regardless of
+  // `input_scopes`. The TSF state is kept so that the next field can restore it.
   Action OnSetFocus(bool system_open_close_mode, DWORD system_conversion_mode,
-                    absl::Span<const InputScope> input_scopes);
+                    absl::Span<const InputScope> input_scopes,
+                    bool force_off = false);
   Action OnChangeOpenClose(bool new_open_close_mode);
   Action OnChangeConversionMode(DWORD new_conversion_mode);
-  Action OnChangeInputScope(absl::Span<const InputScope> input_scopes);
+  Action OnChangeInputScope(absl::Span<const InputScope> input_scopes,
+                            bool force_off = false);
 
   // Returns true if the current input scopes contain IS_PRIVATE, i.e. the
   // focused input field expects the IME not to update any personalized data
@@ -127,12 +131,21 @@ class TipInputModeManager : public TipInputModeManagerImpl {
   // Returns IME conversion mode that is visible from TSF.
   commands::CompositionMode GetTsfConversionMode() const;
 
+  // Returns true if the current field was given `force_off`.
+  bool IsForceOffField() const;
+
  private:
+  // Recalculates the effective state from the TSF state and the current field.
+  Action UpdateEffectiveState();
+
   bool use_global_mode_ = false;
   StatePair mozc_state_;
   StatePair tsf_state_;
   IndicatorVisibilityTracker indicator_visibility_tracker_;
   std::vector<InputScope> input_scope_;
+  // Whether the current field asks for off. The user can still turn it on, so
+  // this is not always the same as the effective state.
+  bool force_off_ = false;
 };
 
 }  // namespace tsf
