@@ -3896,13 +3896,16 @@ TEST_F(SessionTest, ToggleAlphanumericMode) {
 
 TEST_F(SessionTest, InsertSpace) {
   Session session(*engine_);
+  config::Config config;
+  config.set_space_character_form(config::Config::FUNDAMENTAL_INPUT_MODE);
+  session.SetConfig(config);
   InitSessionToPrecomposition(&session);
   commands::Command command;
 
   commands::KeyEvent space_key;
   space_key.set_special_key(commands::KeyEvent::SPACE);
 
-  // Default should be FULL_WIDTH.
+  // The Hiragana mode is FULL_WIDTH.
   *command.mutable_input()->mutable_key() = space_key;
   EXPECT_TRUE(session.InsertSpace(&command));
   EXPECT_TRUE(command.output().consumed());
@@ -3910,7 +3913,6 @@ TEST_F(SessionTest, InsertSpace) {
   EXPECT_RESULT("　", command);  // Full-width space
 
   // Change the setting to HALF_WIDTH.
-  config::Config config;
   config.set_space_character_form(config::Config::FUNDAMENTAL_HALF_WIDTH);
   session.SetConfig(config);
   command.Clear();
@@ -3931,15 +3933,38 @@ TEST_F(SessionTest, InsertSpace) {
   EXPECT_RESULT("　", command);  // Full-width space
 }
 
+TEST_F(SessionTest, SpaceIsHalfWidthAndShiftSpaceIsFullWidthByDefault) {
+  config::Config config = config::ConfigHandler::DefaultConfig();
+  config.set_session_keymap(config::Config::MSIME);
+
+  Session session(*engine_);
+  session.SetConfig(config);
+  session.SetKeyMapManager(std::make_shared<keymap::KeyMapManager>(config));
+  InitSessionToPrecomposition(&session);
+
+  // The application inserts the half-width space from the unconsumed key.
+  commands::Command command;
+  EXPECT_TRUE(SendKey("Space", &session, &command));
+  EXPECT_FALSE(command.output().consumed());
+  EXPECT_FALSE(command.output().has_result());
+
+  EXPECT_TRUE(SendKey("Shift Space", &session, &command));
+  EXPECT_TRUE(command.output().consumed());
+  EXPECT_RESULT("　", command);
+}
+
 TEST_F(SessionTest, InsertSpaceToggled) {
   Session session(*engine_);
+  config::Config config;
+  config.set_space_character_form(config::Config::FUNDAMENTAL_INPUT_MODE);
+  session.SetConfig(config);
   InitSessionToPrecomposition(&session);
   commands::Command command;
 
   commands::KeyEvent space_key;
   space_key.set_special_key(commands::KeyEvent::SPACE);
 
-  // Default should be FULL_WIDTH.  So the toggled space should be
+  // The Hiragana mode is FULL_WIDTH.  So the toggled space should be
   // half-width.
   *command.mutable_input()->mutable_key() = space_key;
   EXPECT_TRUE(session.InsertSpaceToggled(&command));
@@ -3948,7 +3973,6 @@ TEST_F(SessionTest, InsertSpaceToggled) {
   EXPECT_FALSE(command.output().has_result());
 
   // Change the setting to HALF_WIDTH.
-  config::Config config;
   config.set_space_character_form(config::Config::FUNDAMENTAL_HALF_WIDTH);
   session.SetConfig(config);
   command.Clear();
@@ -5858,6 +5882,9 @@ TEST_F(SessionTest, IssueResetConversion) {
   std::shared_ptr<MockConverter> converter = CreateEngineConverterMock(&engine);
 
   Session session(engine);
+  config::Config config;
+  config.set_space_character_form(config::Config::FUNDAMENTAL_INPUT_MODE);
+  session.SetConfig(config);
   InitSessionToPrecomposition(&session);
   commands::Command command;
 
@@ -6170,6 +6197,9 @@ TEST_F(SessionTest, InputSpaceWithKatakanaMode) {
   // Input mode should not be changed when a space key is typed.
 
   Session session(*engine_);
+  config::Config config;
+  config.set_space_character_form(config::Config::FUNDAMENTAL_INPUT_MODE);
+  session.SetConfig(config);
   InitSessionToPrecomposition(&session);
 
   commands::Command command;
@@ -7096,6 +7126,9 @@ TEST_F(SessionTest, CommandsAfterZeroQuerySuggest) {
     Session session(*engine_);
     commands::Request request;
     commands::Command command;
+    config::Config config;
+    config.set_space_character_form(config::Config::FUNDAMENTAL_INPUT_MODE);
+    session.SetConfig(config);
     SetupZeroQuerySuggestion(&session, &request, &command);
 
     SendKey("Space", &session, &command);

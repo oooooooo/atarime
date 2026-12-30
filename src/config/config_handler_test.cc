@@ -347,6 +347,21 @@ TEST_F(ConfigHandlerTest, ImeOffAppsAreWindowsTerminalUntilChanged) {
               ::testing::IsEmpty());
 }
 
+TEST_F(ConfigHandlerTest, SpaceIsHalfWidthUntilChanged) {
+  ConfigHandler::SetConfigFileNameForTesting("memory://space_test.db");
+  EXPECT_EQ(ConfigHandler::GetSharedConfig()->space_character_form(),
+            Config::FUNDAMENTAL_HALF_WIDTH);
+  EXPECT_EQ(ConfigHandler::DefaultConfig().space_character_form(),
+            Config::FUNDAMENTAL_HALF_WIDTH);
+
+  Config config;
+  config.set_space_character_form(Config::FUNDAMENTAL_INPUT_MODE);
+  ConfigHandler::SetConfig(config);
+  ConfigHandler::Reload();
+  EXPECT_EQ(ConfigHandler::GetSharedConfig()->space_character_form(),
+            Config::FUNDAMENTAL_INPUT_MODE);
+}
+
 TEST_F(ConfigHandlerTest, DefaultConfig) {
   Config config;
   ConfigHandler::GetDefaultConfig(&config);
