@@ -76,6 +76,7 @@ absl::string_view GetCandidateShortcuts(
   // Keyboard shortcut for candidates.
   constexpr absl::string_view kShortcut123456789 = "123456789";
   constexpr absl::string_view kShortcutASDFGHJKL = "asdfghjkl";
+  constexpr absl::string_view kShortcutASDFHJKL = "asdfhjkl";
   constexpr absl::string_view kNoShortcut = "";
 
   absl::string_view shortcut = kNoShortcut;
@@ -85,6 +86,9 @@ absl::string_view GetCandidateShortcuts(
       break;
     case config::Config::SHORTCUT_ASDFGHJKL:
       shortcut = kShortcutASDFGHJKL;
+      break;
+    case config::Config::SHORTCUT_ASDFHJKL:
+      shortcut = kShortcutASDFHJKL;
       break;
     case config::Config::NO_SHORTCUT:
       break;
@@ -128,7 +132,6 @@ EngineConverter::EngineConverter(
   DCHECK(config);
   conversion_preferences_.use_history = true;
   conversion_preferences_.request_suggestion = true;
-  candidate_list_.set_page_size(request_->candidate_page_size());
   SetConfig(std::move(config));
 }
 
@@ -1358,6 +1361,8 @@ EngineConverter* EngineConverter::Clone() const {
   EngineConverter* engine_converter =
       new EngineConverter(converter_, request_, config_);
   *engine_converter = *this;
+  // The assignment of CandidateList does not copy the page size.
+  engine_converter->UpdateCandidatePageSize();
 
   if (engine_converter->CheckState(SUGGESTION | PREDICTION | CONVERSION)) {
     // UpdateCandidateList() is not simple setter and it uses some members.
@@ -1860,15 +1865,31 @@ void EngineConverter::SetRequest(
     std::shared_ptr<const commands::Request> request) {
   DCHECK(request);
   request_ = std::move(request);
-  candidate_list_.set_page_size(request_->candidate_page_size());
+  UpdateCandidatePageSize();
 }
 
 void EngineConverter::SetConfig(std::shared_ptr<const config::Config> config) {
   DCHECK(config);
   config_ = std::move(config);
   updated_command_ = converter::Candidate::DEFAULT_COMMAND;
-  selection_shortcut_ = config_->selection_shortcut();
+  set_selection_shortcut(config_->selection_shortcut());
   use_cascading_window_ = config_->use_cascading_window();
+}
+
+void EngineConverter::set_selection_shortcut(
+    config::Config::SelectionShortcut selection_shortcut) {
+  selection_shortcut_ = selection_shortcut;
+  UpdateCandidatePageSize();
+}
+
+void EngineConverter::UpdateCandidatePageSize() {
+  size_t page_size = request_->candidate_page_size();
+  const size_t num_shortcuts = GetCandidateShortcuts(selection_shortcut_).size();
+  if (num_shortcuts > 0) {
+    // A candidate without a key could not be selected by the shortcuts.
+    page_size = std::min(page_size, num_shortcuts);
+  }
+  candidate_list_.set_page_size(page_size);
 }
 
 void EngineConverter::OnStartComposition(const commands::Context& context) {

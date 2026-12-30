@@ -74,9 +74,13 @@ constexpr bool GetPlatformSpecificDefaultEmojiSetting() {
   return port::IsApplicationBuild() && !port::IsAndroid();
 }
 
+constexpr Config::SelectionShortcut kDefaultSelectionShortcut =
+    Config::SHORTCUT_ASDFHJKL;
+
 Config CreateDefaultConfig() {
   Config config;
   config.set_session_keymap(ConfigHandler::GetDefaultKeyMap());
+  config.set_selection_shortcut(kDefaultSelectionShortcut);
 
   constexpr Config::CharacterForm kFullWidth = Config::FULL_WIDTH;
   constexpr Config::CharacterForm kLastForm = Config::LAST_FORM;
@@ -132,6 +136,9 @@ void NormalizeConfig(Config* config) {
   // Initialize platform specific configuration.
   if (config->session_keymap() == Config::NONE) {
     config->set_session_keymap(ConfigHandler::GetDefaultKeyMap());
+  }
+  if (!config->has_selection_shortcut()) {
+    config->set_selection_shortcut(kDefaultSelectionShortcut);
   }
 
   if constexpr (port::IsChannelDev() && port::IsAndroid()) {

@@ -310,6 +310,21 @@ TEST_F(ConfigHandlerTest, GetDefaultConfig) {
   EXPECT_EQ(output.use_emoji_conversion(), kExpectedEmojiConversion);
 }
 
+TEST_F(ConfigHandlerTest, SelectionShortcutIsAsdfhjklUntilChanged) {
+  ConfigHandler::SetConfigFileNameForTesting("memory://shortcut_test.db");
+  EXPECT_EQ(ConfigHandler::GetSharedConfig()->selection_shortcut(),
+            Config::SHORTCUT_ASDFHJKL);
+  EXPECT_EQ(ConfigHandler::DefaultConfig().selection_shortcut(),
+            Config::SHORTCUT_ASDFHJKL);
+
+  Config config;
+  config.set_selection_shortcut(Config::SHORTCUT_123456789);
+  ConfigHandler::SetConfig(config);
+  ConfigHandler::Reload();
+  EXPECT_EQ(ConfigHandler::GetSharedConfig()->selection_shortcut(),
+            Config::SHORTCUT_123456789);
+}
+
 TEST_F(ConfigHandlerTest, DefaultConfig) {
   Config config;
   ConfigHandler::GetDefaultConfig(&config);

@@ -2510,6 +2510,9 @@ TEST_F(SessionTest, ConvertNextPagePrevPage) {
   Session session(engine);
   commands::Command command;
 
+  config::Config config;
+  config.set_selection_shortcut(config::Config::SHORTCUT_123456789);
+  session.SetConfig(config);
   InitSessionToPrecomposition(&session);
 
   // Should be ignored in precomposition state.
@@ -3075,6 +3078,45 @@ TEST_F(SessionTest, Shortcut) {
   }
 }
 
+TEST_F(SessionTest, SelectCandidateWithAsdfhjkl) {
+  engine_->ClearUserHistory();
+  engine_->Wait();
+
+  config::Config config;
+  config.set_selection_shortcut(config::Config::SHORTCUT_ASDFHJKL);
+
+  Session session(*engine_);
+  session.SetConfig(config);
+  InitSessionToPrecomposition(&session);
+
+  commands::Command command;
+  InsertCharacterChars("aiueo", &session, &command);
+
+  command.Clear();
+  session.Convert(&command);
+
+  // Convert next
+  SendSpecialKey(commands::KeyEvent::SPACE, &session, &command);
+  ASSERT_TRUE(command.output().has_candidate_window());
+  const commands::CandidateWindow first_page =
+      command.output().candidate_window();
+  ASSERT_GT(first_page.size(), 8);
+
+  // Every candidate on a page has a key, so "g" being skipped must not leave
+  // the ninth one unreachable.
+  std::string keys;
+  for (const auto& candidate : first_page.candidate()) {
+    ASSERT_FALSE(candidate.annotation().shortcut().empty());
+    keys += candidate.annotation().shortcut();
+  }
+  EXPECT_EQ(keys, "asdfhjkl");
+
+  EXPECT_TRUE(SendKey("h", &session, &command));
+  EXPECT_TRUE(command.output().consumed());
+  EXPECT_EQ(command.output().preedit().segment(0).value(),
+            first_page.candidate(4).value());
+}
+
 TEST_F(SessionTest, ShortcutWithCapsLockIssue5655743) {
   engine_->ClearUserHistory();
   engine_->Wait();
@@ -3363,6 +3405,9 @@ TEST_F(SessionTest, ExitTemporaryAlphanumModeAfterCommittingSuggestion2) {
   std::shared_ptr<MockConverter> converter = CreateEngineConverterMock(&engine);
 
   Session session(engine);
+  config::Config config;
+  config.set_selection_shortcut(config::Config::SHORTCUT_123456789);
+  session.SetConfig(config);
   InitSessionToPrecomposition(&session);
   commands::Command command;
   EXPECT_TRUE(SendKey("N", &session, &command));

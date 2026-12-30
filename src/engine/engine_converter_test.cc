@@ -3115,6 +3115,18 @@ TEST_F(EngineConverterTest, Clone) {
   }
 }
 
+TEST_F(EngineConverterTest, CloneKeepsPageSizeOfSelectionShortcut) {
+  ASSERT_OK_AND_ASSIGN(std::unique_ptr<Engine> engine,
+                       TestDataEngineFactory::Create());
+  EngineConverter src(engine->GetConverter(), request_, config_);
+  src.set_selection_shortcut(config::Config::SHORTCUT_ASDFHJKL);
+  composer_->InsertCharacterPreedit("かまぼこのいんぼう");
+  ASSERT_TRUE(src.Convert(*composer_));
+
+  std::unique_ptr<EngineConverter> dest(src.Clone());
+  EXPECT_EQ(GetCandidateList(*dest).page_size(), 8);
+}
+
 // Suggest() in the suggestion state was not accepted.  (http://b/1948334)
 TEST_F(EngineConverterTest, Issue1948334) {
   auto fake_converter = std::make_shared<FakeConverter>();

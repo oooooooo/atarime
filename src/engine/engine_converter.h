@@ -255,9 +255,7 @@ class EngineConverter : public EngineConverterInterface {
   EngineConverter* Clone() const override;
 
   void set_selection_shortcut(
-      config::Config::SelectionShortcut selection_shortcut) override {
-    selection_shortcut_ = selection_shortcut;
-  }
+      config::Config::SelectionShortcut selection_shortcut) override;
 
   void set_use_cascading_window(bool use_cascading_window) override {
     use_cascading_window_ = use_cascading_window;
@@ -361,6 +359,9 @@ class EngineConverter : public EngineConverterInterface {
   // Fills protocol buffers with all flatten candidate words.
   void FillAllCandidateWords(commands::CandidateList* candidates) const;
   void FillIncognitoCandidateWords(commands::CandidateList* candidates) const;
+
+  // Keeps the page size within the number of the shortcut keys.
+  void UpdateCandidatePageSize();
 
   bool IsEmptySegment(const Segment& segment) const;
 
