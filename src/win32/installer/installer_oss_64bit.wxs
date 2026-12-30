@@ -127,6 +127,13 @@
     <Property Id="ARPNOREPAIR" Value="1" />
 
     <!--
+      Overwrite files of the same version too. Builds of this fork share the version of Mozc they
+      are based on, and the default "omus" would keep the files of the previous build.
+      https://learn.microsoft.com/en-us/windows/win32/msi/reinstallmode
+    -->
+    <Property Id="REINSTALLMODE" Value="emus" />
+
+    <!--
        TODO: Consider migrating to "MajorUpgrade" rule.
        See https://github.com/google/mozc/issues/734#issuecomment-1524294119
     -->
