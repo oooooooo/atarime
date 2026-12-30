@@ -325,6 +325,28 @@ TEST_F(ConfigHandlerTest, SelectionShortcutIsAsdfhjklUntilChanged) {
             Config::SHORTCUT_123456789);
 }
 
+TEST_F(ConfigHandlerTest, ImeOffAppsAreWindowsTerminalUntilChanged) {
+  ConfigHandler::SetConfigFileNameForTesting("memory://ime_off_apps_test.db");
+  EXPECT_THAT(ConfigHandler::GetSharedConfig()->ime_off_apps().process_names(),
+              ::testing::ElementsAre("WindowsTerminal.exe"));
+  EXPECT_THAT(ConfigHandler::DefaultConfig().ime_off_apps().process_names(),
+              ::testing::ElementsAre("WindowsTerminal.exe"));
+
+  Config config;
+  config.mutable_ime_off_apps()->add_process_names("Code.exe");
+  ConfigHandler::SetConfig(config);
+  ConfigHandler::Reload();
+  EXPECT_THAT(ConfigHandler::GetSharedConfig()->ime_off_apps().process_names(),
+              ::testing::ElementsAre("Code.exe"));
+
+  // Removing every application must not bring the default back.
+  config.mutable_ime_off_apps()->clear_process_names();
+  ConfigHandler::SetConfig(config);
+  ConfigHandler::Reload();
+  EXPECT_THAT(ConfigHandler::GetSharedConfig()->ime_off_apps().process_names(),
+              ::testing::IsEmpty());
+}
+
 TEST_F(ConfigHandlerTest, DefaultConfig) {
   Config config;
   ConfigHandler::GetDefaultConfig(&config);

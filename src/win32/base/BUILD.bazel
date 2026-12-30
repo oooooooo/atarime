@@ -173,6 +173,26 @@ mozc_cc_library(
 )
 
 mozc_cc_library(
+    name = "ime_off_policy",
+    srcs = ["ime_off_policy.cc"],
+    hdrs = ["ime_off_policy.h"],
+    deps = [
+        "@com_google_absl//absl/algorithm:container",
+        "@com_google_absl//absl/strings",
+        "@com_google_absl//absl/types:span",
+    ],
+)
+
+mozc_cc_test(
+    name = "ime_off_policy_test",
+    srcs = ["ime_off_policy_test.cc"],
+    deps = [
+        ":ime_off_policy",
+        "//testing:gunit_main",
+    ],
+)
+
+mozc_cc_library(
     name = "indicator_visibility_tracker",
     srcs = ["indicator_visibility_tracker.cc"],
     hdrs = ["indicator_visibility_tracker.h"],

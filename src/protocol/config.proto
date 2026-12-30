@@ -363,6 +363,19 @@ message Config {
 
   //////////////////////////////////////////////////////////////
   //
+  // ATARIME (1000-)
+  //
+  // Applications where the IME is turned off when they get the focus.
+  // This is a message so that "never set" (the default applies) and "the user
+  // removed every application" can be told apart.
+  message ImeOffApps {
+    // Executable names without the directory. e.g. "WindowsTerminal.exe".
+    repeated string process_names = 1;
+  }
+  optional ImeOffApps ime_off_apps = 1000;
+
+  //////////////////////////////////////////////////////////////
+  //
   // Cloud (300-319)
   //
   // Configuration for cloud sync feature. This field is obsolete.
