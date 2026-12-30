@@ -33,13 +33,17 @@
 namespace mozc {
 #ifdef GOOGLE_JAPANESE_INPUT_BUILD
 inline constexpr char kProductNameInEnglish[] = "Google Japanese Input";
+inline constexpr char kDisplayNameInEnglish[] = "Google Japanese Input";
 #define kProductPrefix "GoogleJapaneseInput"
+inline constexpr char kVersionRewriterVersionPrefix[] = "GoogleJapaneseInput-";
 #else  // GOOGLE_JAPANESE_INPUT_BUILD
 inline constexpr char kProductNameInEnglish[] = "Mozc";
+// The name shown to the user. kProductNameInEnglish is not changed to this
+// because it also names the folders of the program and the user profile.
+inline constexpr char kDisplayNameInEnglish[] = "Atarime";
 #define kProductPrefix "Mozc"
+inline constexpr char kVersionRewriterVersionPrefix[] = "Atarime-";
 #endif  // GOOGLE_JAPANESE_INPUT_BUILD
-
-inline constexpr char kVersionRewriterVersionPrefix[] = kProductPrefix "-";
 
 #if defined(_WIN32)
 // Safe length of IME name in terms of IME_ESC_IME_NAME request.
@@ -123,7 +127,7 @@ inline constexpr wchar_t kInfolistWindowClassName[] = L"MozcInfolistWindow";
 inline constexpr wchar_t kIMEUIWndClassName[] = L"MozcUIWindow";
 inline constexpr char kIPCPrefix[] = "\\\\.\\pipe\\mozc.";
 inline constexpr wchar_t kCandidateUIDescription[] = L"MozcCandidateUI";
-inline constexpr wchar_t kConfigurationDisplayname[] = L"Mozc Configuration";
+inline constexpr wchar_t kConfigurationDisplayname[] = L"Atarime Configuration";
 inline constexpr wchar_t kMozcRegKey[] = L"Software\\Mozc Project\\Mozc";
 inline constexpr wchar_t kElevatedProcessDisabledKey[] =
     L"Software\\Policies\\Mozc Project\\Mozc\\Preferences";
