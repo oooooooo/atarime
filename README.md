@@ -1,81 +1,84 @@
-[Mozc - a Japanese Input Method Editor designed for multi-platform](https://github.com/google/mozc)
-===================================
+# Atarime
+
+Atarime is a Japanese Input Method Editor (IME) for 64-bit Windows. It is a fork
+of [Mozc](https://github.com/google/mozc), and differs from it as follows.
+
+Selecting candidates:
+
+* Candidates are selected from the home row: `a s d f h j k` select the first
+  seven, and `la ls ld lf lh lj lk ll` select the next eight.
+* 15 candidates are shown at a time, instead of 9.
+* Emojis come after the first nine words, so that they do not hide words.
+
+Typing:
+
+* One mistyped romaji key is corrected when converting. For example, `arigtaou`
+  becomes ありがとう. Pressing Space again shows the conversion of
+  the keys as typed.
+* Space inserts a half-width space by default. Shift+Space inserts a full-width
+  one.
+
+Turning the IME on and off:
+
+* Ctrl+Space switches it in the MS-IME keymap.
+* Ctrl+Right Win turns it on, and Ctrl+Left Win turns it off.
+* It is turned off automatically in the address bar of Chrome and in the
+  applications listed in the settings. Windows Terminal is listed by default.
+
+Updating:
+
+* Windows does not have to be restarted.
+* Running applications switch to the new version when they get the focus.
+  Only those that were started before the first version with this feature was
+  installed have to be restarted once.
+* The menu of the tray icon and the About dialog show when the IME was built.
+
+The names of folders, files and identifiers are still those of Mozc, so that its
+updates can be merged easily.
+
+Atarime is not a Google product. Report problems to the
+[issues of Atarime](https://github.com/oooooooo/atarime/issues), not to Mozc.
+
+## Install
+
+Windows 10 version 1809 or later and administrator rights are required.
+
+1. Get `Atarime64.msi` from
+   [Releases](https://github.com/oooooooo/atarime/releases), or
+   [build it](#build) if there is no release yet.
+2. Open it, and allow the changes when Windows asks.
+
+## Build
+
+Follow [How to build Mozc in Windows](docs/build_mozc_in_windows.md), but clone
+`https://github.com/oooooooo/atarime.git` instead of the repository of Mozc. The
+result is `src/bazel-bin/win32/installer/Atarime64.msi`.
+
+Only the x64 build for Windows is built and tested by the
+[workflow](.github/workflows/windows.yaml) of this repository.
+
+## License
 
 Copyright 2010-2026 Google LLC
 
-Mozc is a Japanese Input Method Editor (IME) designed for multi-platform such as
-Android OS, Apple macOS, Chromium OS, GNU/Linux and Microsoft Windows.  This
-OpenSource project originates from
-[Google Japanese Input](http://www.google.com/intl/ja/ime/).
-
-Mozc is not an officially supported Google product.
-
-Build Status
-------------
-
-| Linux | Windows | macOS | Android lib |
-|:-----:|:-------:|:-----:|:-----------:|
-| [![Linux](https://github.com/google/mozc/actions/workflows/linux.yaml/badge.svg)](https://github.com/google/mozc/actions/workflows/linux.yaml) | [![Windows](https://github.com/google/mozc/actions/workflows/windows.yaml/badge.svg)](https://github.com/google/mozc/actions/workflows/windows.yaml) | [![macOS](https://github.com/google/mozc/actions/workflows/macos.yaml/badge.svg)](https://github.com/google/mozc/actions/workflows/macos.yaml) | [![Android lib](https://github.com/google/mozc/actions/workflows/android.yaml/badge.svg)](https://github.com/google/mozc/actions/workflows/android.yaml) |
-
-
-What's Mozc?
-------------
-For historical reasons, the project name *Mozc* has two different meanings:
-
-1. Internal code name of Google Japanese Input that is still commonly used
-   inside Google.
-2. Project name to release a subset of Google Japanese Input in the form of
-   source code under OSS license without any warranty nor user support.
-
-In this repository, *Mozc* means the second definition unless otherwise noted.
-
-Detailed differences between Google Japanese Input and Mozc are described in [About Branding](docs/about_branding.md).
-
-For policies on vocabulary and conversion results, see
-[Vocabulary Policy](VOCABULARY_POLICY.md).
-
-Build Instructions
-------------------
-
-* [How to build Mozc for Android](docs/build_mozc_for_android.md): for Android library (`libmozc.so`)
-* [How to build Mozc for Linux](docs/build_mozc_for_linux.md): for Linux desktop
-* [How to build Mozc for macOS](docs/build_mozc_in_osx.md): for macOS build
-* [How to build Mozc for Windows](docs/build_mozc_in_windows.md): for Windows
-
-Release Plan
-------------
-
-tl;dr. **There is no stable version.**
-
-As described in [About Branding](docs/about_branding.md) page, Google does
-not promise any official QA for OSS Mozc project.  Because of this,
-Mozc does not have a concept of *Stable Release*.  Instead we change version
-number every time when we introduce non-trivial change.  If you are
-interested in packaging Mozc source code, or developing your own products
-based on Mozc, feel free to pick up any version.  They should be equally
-stable (or equally unstable) in terms of no official QA process.
-
-[Release History](docs/release_history.md) page may have additional
-information and useful links about recent changes.
-
-License
--------
-
 All Mozc code written by Google is released under
 [The BSD 3-Clause License](http://opensource.org/licenses/BSD-3-Clause).
-For third party code under [src/third_party](src/third_party) directory,
-see each sub directory to find the copyright notice.  Note also that
-outside [src/third_party](src/third_party) following directories contain
+For third party code under the `src/third_party` directory, which is downloaded
+for the build, see each sub directory to find the copyright notice.  Note also that
+outside `src/third_party` following directories contain
 third party code.
 
 ### [src/data/dictionary_oss/](src/data/dictionary_oss)
+
 Mixed.
 See [src/data/dictionary_oss/README.txt](src/data/dictionary_oss/README.txt)
 
 ### [src/data/test/dictionary/](src/data/test/dictionary)
+
 The same as [src/data/dictionary_oss/](src/data/dictionary_oss).
 See [src/data/dictionary_oss/README.txt](src/data/dictionary_oss/README.txt)
 
 ### [src/data/test/stress_test/](src/data/test/stress_test)
+
 Public Domain.  See the comment in
 [src/data/test/stress_test/sentences.txt](src/data/test/stress_test/sentences.txt)
