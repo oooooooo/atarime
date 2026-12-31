@@ -104,7 +104,7 @@ struct ConversionOptions {
   bool enable_user_history_for_conversion = true;
 
   // If true, the conversion of the corrected reading is added as the first
-  // candidate when the romaji seems to be mistyped.
+  // candidate when the romaji seems to be mistyped or to have English words.
   bool use_typing_correction = false;
 
   // If true, enable kana modifier insensitive conversion.

@@ -266,8 +266,9 @@ class Converter final : public ConverterInterface {
   void ApplyPostProcessing(const ConversionRequest& request,
                            Segments* segments) const;
 
-  // If the romaji seems to be mistyped, inserts the conversion of the corrected
-  // reading before the other candidates. It covers all conversion segments.
+  // If the romaji seems to be mistyped or to have English words, inserts the
+  // conversion of the corrected reading before the other candidates. It covers
+  // all conversion segments.
   void MaybeInsertTypingCorrection(const ConversionRequest& request,
                                    Segments* segments) const;
 

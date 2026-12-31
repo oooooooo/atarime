@@ -1,0 +1,88 @@
+# This file tests English words typed without switching the input mode.
+
+SEND_KEY	ON
+RESET_CONTEXT
+SWITCH_COMPOSITION_MODE	HIRAGANA
+
+# The typed kana are not changed until SPACE is pressed.
+SEND_KEYS	githubwohiraku
+EXPECT_PREEDIT	ぎてゅｂをひらく
+SEND_KEY	SPACE
+EXPECT_PREEDIT	GitHubを開く
+SEND_KEY	ENTER
+EXPECT_RESULT	GitHubを開く
+
+# English words are in half-width letters in all segments.
+SEND_KEYS	githubnipushsuru
+SEND_KEY	SPACE
+EXPECT_PREEDIT	GitHubにpushする
+SEND_KEY	ENTER
+EXPECT_RESULT	GitHubにpushする
+
+# "chrome" is kept in Latin letters while typing.
+SEND_KEYS	chromewohiraku
+EXPECT_PREEDIT	chromeをひらく
+SEND_KEY	SPACE
+EXPECT_PREEDIT	Chromeを開く
+SEND_KEY	ENTER
+EXPECT_RESULT	Chromeを開く
+
+# An uppercase letter begins a word. SPACE converts it with the Japanese after
+# it.
+SEND_KEYS	kyouhaMeetingdesu
+EXPECT_PREEDIT	きょうはMeetingdesu
+SEND_KEY	SPACE
+EXPECT_PREEDIT	今日はMeetingです
+SEND_KEY	ENTER
+EXPECT_RESULT	今日はMeetingです
+
+# Two or more uppercase letters are followed by kana.
+SEND_KEYS	kyouhaPDFdesu
+EXPECT_PREEDIT	きょうはPDFです
+SEND_KEY	SPACE
+EXPECT_PREEDIT	今日はPDFです
+SEND_KEY	ESC
+SEND_KEY	ESC
+
+# SPACE is still a space between English words.
+SEND_KEYS	Hello,
+SEND_KEY	SPACE
+EXPECT_PREEDIT	Hello, 
+SEND_KEYS	World
+SEND_KEY	SPACE
+EXPECT_PREEDIT	Hello, World 
+SEND_KEY	ESC
+
+# SPACE is also a space when the cursor is not at the end.
+SEND_KEYS	Meetingdesu
+SEND_KEY	LEFT
+SEND_KEY	SPACE
+EXPECT_PREEDIT	Meetingdes u
+SEND_KEY	ESC
+
+# The next candidate goes back to the conversion of the typed keys.
+SEND_KEYS	readme
+SEND_KEY	SPACE
+EXPECT_PREEDIT	readme
+SEND_KEY	SPACE
+EXPECT_CANDIDATE	0	readme
+EXPECT_PREEDIT	れあd目
+SEND_KEY	ESC
+SEND_KEY	ESC
+
+# A word that is not in the list is learned when it is committed with F10.
+SEND_KEYS	herdr
+SEND_KEY	F10
+EXPECT_PREEDIT	herdr
+SEND_KEY	ENTER
+SEND_KEYS	herdrwohiraku
+SEND_KEY	SPACE
+EXPECT_PREEDIT	herdrを開く
+SEND_KEY	ESC
+SEND_KEY	ESC
+
+# The learned words are not used in the incognito mode.
+SET_CONFIG	incognito_mode	true
+SEND_KEYS	herdrwohiraku
+SEND_KEY	SPACE
+EXPECT_NOT_IN_ALL_CANDIDATE_WORDS	herdrを開く

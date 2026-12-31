@@ -39,8 +39,10 @@
 #include <utility>
 #include <vector>
 
+#include "absl/algorithm/container.h"
 #include "absl/log/check.h"
 #include "absl/log/log.h"
+#include "absl/strings/ascii.h"
 #include "absl/strings/str_cat.h"
 #include "absl/strings/string_view.h"
 #include "absl/time/time.h"
@@ -2338,6 +2340,9 @@ bool Session::DeleteCandidateFromHistory(commands::Command* command) {
 bool Session::Convert(commands::Command* command) {
   command->mutable_output()->set_consumed(true);
   const std::string composition = context_->composer().GetQueryForConversion();
+  ConversionPreferences preferences =
+      context_->converter().conversion_preferences();
+  preferences.use_typing_correction = true;
 
   // TODO(komatsu): Make a function like ConvertOrSpace.
   // Handle a space key on the ASCII composition mode.
@@ -2349,6 +2354,24 @@ bool Session::Convert(commands::Command* command) {
     // TODO(komatsu): Consider FullWidth Space too.
     if (!composition.ends_with(' ') ||
         context_->composer().GetLength() != context_->composer().GetCursor()) {
+      // An uppercase letter switched to the ASCII mode, but the keys after the
+      // English word can be Japanese, like "Meetingdesu".
+      if (context_->composer().GetInputMode() !=
+              context_->composer().GetComebackInputMode() &&
+          context_->composer().GetLength() ==
+              context_->composer().GetCursor() &&
+          absl::c_any_of(composition, absl::ascii_isupper)) {
+        ConversionPreferences english_preferences = preferences;
+        english_preferences.require_typing_correction = true;
+        if (context_->mutable_converter()->Convert(context_->composer(),
+                                                   context_->client_context(),
+                                                   english_preferences)) {
+          SetSessionState(ImeContext::CONVERSION, context_.get());
+          Output(command);
+          return true;
+        }
+      }
+
       if (context_->GetRequest().space_on_alphanumeric() ==
           commands::Request::COMMIT) {
         // Space is committed with the composition
@@ -2375,9 +2398,6 @@ bool Session::Convert(commands::Command* command) {
     }
   }
 
-  ConversionPreferences preferences =
-      context_->converter().conversion_preferences();
-  preferences.use_typing_correction = true;
   if (!context_->mutable_converter()->Convert(
           context_->composer(), context_->client_context(), preferences)) {
     LOG(ERROR) << "Conversion failed for some reasons.";

@@ -1,0 +1,10 @@
+load("//build_tools:embed_file.bzl", "mozc_embed_file")
+
+package(default_visibility = ["//converter:__pkg__"])
+
+mozc_embed_file(
+    name = "english_words_inc",
+    srcs = ["english_words.tsv"],
+    out = "english_words.inc",
+    var_name = "kEnglishWords",
+)

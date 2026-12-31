@@ -22,6 +22,10 @@ Atarime は、64 ビット版 Windows 用の日本語入力ソフト（IME）で
 * ローマ字の打ち間違いを、変換のときに 1 か所だけ補正します。
   たとえば `arigtaou` は「ありがとう」になります。
   もう一度 Space を押すと、打ったとおりの変換になります。
+* 英単語を、英語と日本語を切り替えずに入力できます。
+  例：`githubnipushsuru` → `GitHubにpushする`。
+  `make`（まけ）のようにローマ字としても読める単語は、日本語のままです。
+  その単語は F10 で英字にできます。
 * Space で入る空白は、既定で半角です。Shift+Space で全角になります。
 
 IME のオンとオフ：
@@ -57,30 +61,9 @@ Windows の x64 版だけです。
 
 ## ライセンス
 
-Copyright 2010-2026 Google LLC
-
-Google が書いた Mozc のコードは、すべて
-[BSD 3-Clause License](http://opensource.org/licenses/BSD-3-Clause)
-で公開されています。
-
-`src/third_party` には、ビルドのときに第三者のコードがダウンロードされます。
-その著作権表示は、それぞれのフォルダを見てください。
-`src/third_party` のほかに、次のフォルダにも第三者のコードがあります。
-
-### [src/data/dictionary_oss/](src/data/dictionary_oss)
-
-複数のライセンスが混ざっています。
-[src/data/dictionary_oss/README.txt](src/data/dictionary_oss/README.txt)
-を見てください。
-
-### [src/data/test/dictionary/](src/data/test/dictionary)
-
-[src/data/dictionary_oss/](src/data/dictionary_oss) と同じです。
-[src/data/dictionary_oss/README.txt](src/data/dictionary_oss/README.txt)
-を見てください。
-
-### [src/data/test/stress_test/](src/data/test/stress_test)
-
-パブリックドメインです。
-[src/data/test/stress_test/sentences.txt](src/data/test/stress_test/sentences.txt)
-のコメントを見てください。
+* Mozc のコード：[BSD 3-Clause License](LICENSE)（Copyright 2010-2026 Google LLC）
+* 第三者のコードとデータ：
+  * [辞書](src/data/dictionary_oss/README.txt)と、そのテストデータ：複数のライセンス
+  * [英単語の一覧](src/data/english_words/SCOWL_COPYRIGHT.txt)：SCOWL のライセンス
+  * [負荷テストの文](src/data/test/stress_test/sentences.txt)：パブリックドメイン
+  * `src/third_party`（ビルドのときにダウンロード）：各フォルダの著作権表示のとおり

@@ -39,17 +39,21 @@
 
 namespace mozc {
 
-// Finds the reading the user meant when one romaji key was mistyped.
+// Finds the reading the user meant when one romaji key was mistyped, or when
+// English words were typed without switching the input mode.
 class TypingCorrector {
  public:
   // `modules` must outlive this object.
   explicit TypingCorrector(const engine::Modules& modules);
 
   // Returns the reading of `romaji` with one key swapped, replaced, removed or
-  // added, if it is much more natural than `key`, the reading of `romaji` as
-  // typed. Returns std::nullopt if no correction is needed or if `key` is not
-  // made from `romaji` with the default romaji table. `options` selects the
-  // dictionary words to use.
+  // added, or with English words, like "readmeをかく", if it is more natural
+  // than `key`, the reading of `romaji` as typed. English words are always more
+  // natural than a `key` with Latin letters. If `romaji` has uppercase letters,
+  // only the Japanese after English words is found. Returns std::nullopt if no
+  // correction is needed or if `key` is not made from `romaji` with the default
+  // romaji table. `options` selects the dictionary words to use and
+  // whether the words in the user history are English words.
   std::optional<std::string> Correct(absl::string_view romaji,
                                      absl::string_view key,
                                      const ConversionOptions& options) const;

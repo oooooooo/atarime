@@ -634,6 +634,7 @@ mozc_cc_library(
         ":reverse_converter",
         ":segments",
         ":typing_corrector",
+        "//base:japanese_util",
         "//base:util",
         "//base:vlog",
         "//composer",
@@ -975,19 +976,48 @@ py_test(
 )
 
 mozc_cc_library(
+    name = "english_words",
+    srcs = ["english_words.cc"],
+    hdrs = ["english_words.h"],
+    textual_hdrs = ["//data/english_words:english_words_inc"],
+    deps = [
+        "//base:embedded_file",
+        "@com_google_absl//absl/strings",
+    ],
+)
+
+mozc_cc_test(
+    name = "english_words_test",
+    size = "small",
+    srcs = ["english_words_test.cc"],
+    deps = [
+        ":english_words",
+        "//testing:gunit_main",
+    ],
+)
+
+mozc_cc_library(
     name = "typing_corrector",
     srcs = ["typing_corrector.cc"],
     hdrs = ["typing_corrector.h"],
     deps = [
         ":connector",
+        ":english_words",
         ":segmenter",
         "//base:japanese_util",
         "//base/strings:unicode",
+        "//composer",
+        "//composer:table",
         "//dictionary:dictionary_interface",
         "//dictionary:dictionary_token",
         "//dictionary:pos_matcher",
         "//engine:modules",
+        "//prediction:user_history_storage",
+        "//protocol:commands_cc_proto",
+        "//protocol:config_cc_proto",
         "//request:options",
+        "@com_google_absl//absl/base:no_destructor",
+        "@com_google_absl//absl/container:flat_hash_map",
         "@com_google_absl//absl/strings",
     ],
 )
@@ -1003,6 +1033,7 @@ mozc_cc_test(
         "//dictionary:dictionary_mock",
         "//dictionary:dictionary_token",
         "//engine:modules",
+        "//prediction:user_history_storage",
         "//request:options",
         "//testing:gunit_main",
         "@com_google_absl//absl/log:check",

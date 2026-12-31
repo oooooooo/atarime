@@ -34,22 +34,33 @@
 #include <cstdint>
 #include <limits>
 #include <map>
+#include <memory>
 #include <optional>
 #include <string>
 #include <utility>
 #include <vector>
 
+#include "absl/base/no_destructor.h"
+#include "absl/container/flat_hash_map.h"
 #include "absl/strings/ascii.h"
+#include "absl/strings/match.h"
 #include "absl/strings/str_cat.h"
+#include "absl/strings/str_replace.h"
 #include "absl/strings/string_view.h"
 #include "base/japanese_util.h"
 #include "base/strings/unicode.h"
+#include "composer/composer.h"
+#include "composer/table.h"
 #include "converter/connector.h"
+#include "converter/english_words.h"
 #include "converter/segmenter.h"
 #include "dictionary/dictionary_interface.h"
 #include "dictionary/dictionary_token.h"
 #include "dictionary/pos_matcher.h"
 #include "engine/modules.h"
+#include "prediction/user_history_storage.h"
+#include "protocol/commands.pb.h"
+#include "protocol/config.pb.h"
 #include "request/options.h"
 
 namespace mozc {
@@ -60,6 +71,8 @@ using ::mozc::dictionary::PosMatcher;
 using ::mozc::dictionary::Token;
 
 constexpr size_t kMinRomajiSize = 4;
+constexpr size_t kMinEnglishSize = 2;
+constexpr size_t kMaxEnglishSize = 24;
 // Keeps the wait after the Space key short.
 constexpr size_t kMaxRomajiSize = 60;
 // Shorter readings give too few clues to tell a mistake from a rare word.
@@ -69,6 +82,16 @@ constexpr size_t kMinReadingChars = 4;
 constexpr int kMinGain = 3000;
 // Swapped keys are the most common mistake.
 constexpr int kNonSwapPenalty = 1500;
+constexpr int kEnglishCost = 3000;
+constexpr int kEnglishCostPerLevel = 60;
+constexpr int kShortEnglishPenalty = 1000;
+// For a word that is not in the list but begins with an uppercase letter.
+constexpr int kUnknownEnglishCostPerKey = 1000;
+// As common as the most common words in the list.
+constexpr int kLearnedWordLevel = 10;
+// Long ones can be whole sentences, like "gitwotukau".
+constexpr int kMaxUsualLearnedSize = 8;
+constexpr int kLearnedWordLevelPerExtraLetter = 20;
 
 // The costs that ImmutableConverter gives to characters without a word.
 constexpr int kUnknownCharCost = 32767;
@@ -126,11 +149,65 @@ bool HasLatinLetter(absl::string_view text) {
   return std::any_of(text.begin(), text.end(), absl::ascii_isalpha);
 }
 
+bool HasUppercase(absl::string_view text) {
+  return std::any_of(text.begin(), text.end(), absl::ascii_isupper);
+}
+
 bool IsTrailByte(char c) { return (c & 0xC0) == 0x80; }
 
 std::string ToReading(absl::string_view romaji) {
-  return japanese_util::FullWidthAsciiToHalfWidthAscii(
-      japanese_util::RomanjiToHiragana(romaji));
+  std::string reading;
+  size_t begin = 0;
+  auto append_until = [&](size_t end) {
+    absl::StrAppend(&reading, japanese_util::RomanjiToHiragana(
+                                  romaji.substr(begin, end - begin)));
+    begin = end;
+  };
+  // Like the composer, keep the symbols between digits, as in "3.14".
+  for (size_t i = 1; i + 1 < romaji.size(); ++i) {
+    if (absl::StrContains(".,-", romaji[i]) &&
+        absl::ascii_isdigit(romaji[i - 1]) &&
+        absl::ascii_isdigit(romaji[i + 1])) {
+      append_until(i);
+      reading += romaji[i];
+      begin = i + 1;
+    }
+  }
+  append_until(romaji.size());
+  return japanese_util::FullWidthAsciiToHalfWidthAscii(reading);
+}
+
+// Returns true for readings like "mp3", which are not mistyped kana.
+bool HasLatinLetterBeforeDigit(absl::string_view text) {
+  for (size_t i = 1; i < text.size(); ++i) {
+    if (absl::ascii_isalpha(text[i - 1]) && absl::ascii_isdigit(text[i])) {
+      return true;
+    }
+  }
+  return false;
+}
+
+// Returns what the composition shows after typing `romaji`. It differs from
+// ToReading() after unfinished keys: "urlwo" is "うrlwお", not "うrlを".
+std::string ToTypedReading(absl::string_view romaji) {
+  // Table::GetSharedDefaultTable() has no romaji rules.
+  static const absl::NoDestructor<std::shared_ptr<const composer::Table>>
+      kRomajiTable([] {
+        auto table = std::make_shared<composer::Table>();
+        table->InitializeWithRequestAndConfig(
+            commands::Request::default_instance(),
+            config::Config::default_instance());
+        return table;
+      }());
+  composer::Composer composer(*kRomajiTable,
+                              commands::Request::default_instance(),
+                              config::Config::default_instance());
+  for (const char key : romaji) {
+    commands::KeyEvent event;
+    event.set_key_code(key);
+    composer.InsertCharacterKeyEvent(event);
+  }
+  return composer.GetQueryForConversion();
 }
 
 // Returns the readings made by changing one key, with their penalties.
@@ -220,6 +297,76 @@ void UpdateBestCost(uint16_t id, int cost, BestCosts& costs) {
   costs.emplace_back(id, cost);
 }
 
+// Looks up and connects words with the same kind of cost as ImmutableConverter.
+class WordConnector {
+ protected:
+  WordConnector(const engine::Modules& modules,
+                const ConversionOptions& options)
+      : options_(options),
+        dictionary_(modules.GetDictionary()),
+        connector_(modules.GetConnector()),
+        segmenter_(modules.GetSegmenter()),
+        pos_matcher_(modules.GetPosMatcher()) {}
+
+  std::vector<Word> Lookup(absl::string_view reading, size_t pos,
+                           size_t min_key_size) const {
+    WordCollector collector(min_key_size);
+    dictionary_.LookupPrefix(reading.substr(pos), options_, &collector);
+    // Like ImmutableConverter, always make a path with a one-character word.
+    const size_t char_size = strings::OneCharLen(reading[pos]);
+    if (char_size >= min_key_size) {
+      const bool is_number = absl::ascii_isdigit(reading[pos]);
+      const uint16_t id = is_number ? pos_matcher_.GetNumberId()
+                                    : pos_matcher_.GetUnknownId();
+      collector.words().push_back(
+          {char_size, id, id, is_number ? kNumberCost : kUnknownCharCost});
+    }
+    return std::move(collector.words());
+  }
+
+  // Adds `words`, which begin at `pos`, after the paths in `from`.
+  void AddWords(size_t pos, const std::vector<Word>& words,
+                const BestCosts& from, std::vector<BestCosts>& costs) const {
+    BestCosts best_costs_before_word;  // Many words have the same lid.
+    for (const Word& word : words) {
+      auto it = std::find_if(
+          best_costs_before_word.begin(), best_costs_before_word.end(),
+          [&](const auto& entry) { return entry.first == word.lid; });
+      if (it == best_costs_before_word.end()) {
+        int best = kUnreachable;
+        for (const auto& [rid, cost] : from) {
+          best = std::min(best, cost + GetTransitionCost(rid, word.lid));
+        }
+        it = best_costs_before_word.emplace(it, word.lid, best);
+      }
+      if (it->second < kUnreachable) {
+        UpdateBestCost(word.rid, it->second + word.cost,
+                       costs[pos + word.key_size]);
+      }
+    }
+  }
+
+  int GetTransitionCost(uint16_t rid, uint16_t lid) const {
+    int cost = connector_.GetTransitionCost(rid, lid);
+    if (rid == kBosEosId) {
+      cost += segmenter_.GetPrefixPenalty(lid);
+    }
+    if (lid == kBosEosId) {
+      cost += segmenter_.GetSuffixPenalty(rid);
+    }
+    return cost;
+  }
+
+  uint16_t GetUnknownId() const { return pos_matcher_.GetUnknownId(); }
+
+ private:
+  const ConversionOptions& options_;
+  const DictionaryInterface& dictionary_;
+  const Connector& connector_;
+  const Segmenter& segmenter_;
+  const PosMatcher& pos_matcher_;
+};
+
 // Calculates the cost of the best conversion of a reading, and of the readings
 // that differ from it in a few characters.
 //
@@ -227,15 +374,11 @@ void UpdateBestCost(uint16_t id, int cost, BestCosts& costs) {
 // each reading, and there are hundreds of them. This class keeps the best costs
 // of the typed reading from both ends, and looks up only the words that touch
 // the changed characters.
-class ReadingScorer {
+class ReadingScorer : private WordConnector {
  public:
   ReadingScorer(const engine::Modules& modules,
                 const ConversionOptions& options, absl::string_view typed)
-      : options_(options),
-        dictionary_(modules.GetDictionary()),
-        connector_(modules.GetConnector()),
-        segmenter_(modules.GetSegmenter()),
-        pos_matcher_(modules.GetPosMatcher()),
+      : WordConnector(modules, options),
         typed_(typed),
         costs_from_begin_(typed.size() + 1),
         costs_to_end_(typed.size() + 1) {
@@ -308,55 +451,6 @@ class ReadingScorer {
     return pos < text.size() && IsTrailByte(text[pos]);
   }
 
-  std::vector<Word> Lookup(absl::string_view reading, size_t pos,
-                           size_t min_key_size) const {
-    WordCollector collector(min_key_size);
-    dictionary_.LookupPrefix(reading.substr(pos), options_, &collector);
-    // Like ImmutableConverter, always make a path with a one-character word.
-    const size_t char_size = strings::OneCharLen(reading[pos]);
-    if (char_size >= min_key_size) {
-      const bool is_number = absl::ascii_isdigit(reading[pos]);
-      const uint16_t id = is_number ? pos_matcher_.GetNumberId()
-                                    : pos_matcher_.GetUnknownId();
-      collector.words().push_back(
-          {char_size, id, id, is_number ? kNumberCost : kUnknownCharCost});
-    }
-    return std::move(collector.words());
-  }
-
-  // Adds `words`, which begin at `pos`, after the paths in `from`.
-  void AddWords(size_t pos, const std::vector<Word>& words,
-                const BestCosts& from, std::vector<BestCosts>& costs) const {
-    BestCosts best_costs_before_word;  // Many words have the same lid.
-    for (const Word& word : words) {
-      auto it = std::find_if(
-          best_costs_before_word.begin(), best_costs_before_word.end(),
-          [&](const auto& entry) { return entry.first == word.lid; });
-      if (it == best_costs_before_word.end()) {
-        int best = kUnreachable;
-        for (const auto& [rid, cost] : from) {
-          best = std::min(best, cost + GetTransitionCost(rid, word.lid));
-        }
-        it = best_costs_before_word.emplace(it, word.lid, best);
-      }
-      if (it->second < kUnreachable) {
-        UpdateBestCost(word.rid, it->second + word.cost,
-                       costs[pos + word.key_size]);
-      }
-    }
-  }
-
-  int GetTransitionCost(uint16_t rid, uint16_t lid) const {
-    int cost = connector_.GetTransitionCost(rid, lid);
-    if (rid == kBosEosId) {
-      cost += segmenter_.GetPrefixPenalty(lid);
-    }
-    if (lid == kBosEosId) {
-      cost += segmenter_.GetSuffixPenalty(rid);
-    }
-    return cost;
-  }
-
   int GetCostToEnd(uint16_t rid, size_t typed_pos) const {
     int best = kUnreachable;
     for (const auto& [lid, cost] : costs_to_end_[typed_pos]) {
@@ -374,11 +468,6 @@ class ReadingScorer {
     return best;
   }
 
-  const ConversionOptions& options_;
-  const DictionaryInterface& dictionary_;
-  const Connector& connector_;
-  const Segmenter& segmenter_;
-  const PosMatcher& pos_matcher_;
   const absl::string_view typed_;
   // Indexed by the position in `typed_` in bytes. The ids are the rids of the
   // words that end there, and the lids of the words that begin there.
@@ -386,20 +475,236 @@ class ReadingScorer {
   std::vector<BestCosts> costs_to_end_;
 };
 
-bool IsCorrectable(absl::string_view romaji, absl::string_view key) {
-  if (romaji.size() < kMinRomajiSize || romaji.size() > kMaxRomajiSize) {
+struct ScoredReading {
+  std::string reading;
+  int cost = kUnreachable;
+};
+
+// Returns true for words like "make" (まけ). "l" and "x" make only small kana,
+// which nobody means in words like "hello" (へっぉ) and "taxi" (たぃ).
+bool IsReadableAsJapanese(absl::string_view word) {
+  return !absl::StrContains(word, 'l') && !absl::StrContains(word, 'x') &&
+         !HasLatinLetter(ToReading(word));
+}
+
+// Words in Latin letters that the user committed, by their lowercase spellings.
+using LearnedWords = absl::flat_hash_map<std::string, std::string>;
+
+LearnedWords GetLearnedWords(const engine::Modules& modules,
+                             const ConversionOptions& options) {
+  LearnedWords words;
+  const prediction::UserHistoryStorage& storage =
+      modules.GetUserHistoryStorage();
+  // Does not wait while the history is loaded or saved.
+  if (!options.enable_user_history_for_conversion ||
+      storage.IsSyncerInCriticalSection()) {
+    return words;
+  }
+  storage.ForEach([&](uint64_t, const auto& entry) {
+    const absl::string_view value = entry.value();
+    if (!entry.removed() &&
+        !modules.GetUserDictionary().IsSuppressedEntry(entry.key(), value) &&
+        std::all_of(value.begin(), value.end(), absl::ascii_isalpha)) {
+      // The latest one comes first.
+      words.try_emplace(absl::AsciiStrToLower(value), value);
+    }
+    return true;
+  });
+  return words;
+}
+
+// Finds the English words typed in romaji. The other parts must be readable as
+// Japanese.
+class EnglishFinder : private WordConnector {
+ public:
+  EnglishFinder(const engine::Modules& modules,
+                const ConversionOptions& options, absl::string_view romaji)
+      : WordConnector(modules, options),
+        typed_(romaji),
+        lowercase_(absl::AsciiStrToLower(romaji)),
+        romaji_(lowercase_),
+        learned_words_(GetLearnedWords(modules, options)),
+        paths_(romaji.size() + 1) {}
+
+  // Returns the best reading, like "readmeをかく".
+  std::optional<ScoredReading> Find() {
+    paths_[0].cost = 0;
+    ScoredReading best;
+    for (size_t begin = 0; begin <= romaji_.size(); ++begin) {
+      if (paths_[begin].cost < kUnreachable) {
+        ExtendPath(begin, best);
+      }
+    }
+    if (best.cost == kUnreachable) {
+      return std::nullopt;
+    }
+    return best;
+  }
+
+ private:
+  // Extends the path that ends at `begin`, which is the beginning of the input
+  // or the end of an English word, with Japanese and one more English word.
+  void ExtendPath(size_t begin, ScoredReading& best) {
+    const uint16_t begin_id = begin == 0 ? kBosEosId : GetUnknownId();
+    const std::string longest = ToReading(romaji_.substr(begin));
+    const std::vector<BestCosts> longest_costs =
+        GetCosts(longest, begin_id, paths_[begin].cost);
+    for (size_t end = begin; end <= romaji_.size(); ++end) {
+      if (HasUppercase(typed_.substr(begin, end - begin))) {
+        break;
+      }
+      const std::string japanese =
+          ToReading(romaji_.substr(begin, end - begin));
+      if (HasLatinLetter(japanese)) {
+        continue;
+      }
+      // They differ if the last key makes another character with the next key.
+      const BestCosts costs =
+          longest.starts_with(japanese)
+              ? longest_costs[japanese.size()]
+              : GetCosts(japanese, begin_id, paths_[begin].cost).back();
+      if (end == romaji_.size() && begin > 0) {
+        const int cost = ConnectTo(costs, kBosEosId);
+        if (cost < best.cost) {
+          best = {absl::StrCat(paths_[begin].reading, japanese), cost};
+        }
+      }
+      // "github.com" is a domain name, not two words.
+      if (begin > 0 && japanese == "。") {
+        continue;
+      }
+      const int cost = ConnectTo(costs, GetUnknownId());
+      const std::string reading =
+          absl::StrCat(paths_[begin].reading, japanese);
+      AddEnglishWords(end, cost, reading);
+      if (end < typed_.size() && absl::ascii_isupper(typed_[end])) {
+        const absl::string_view rest = typed_.substr(end);
+        const int rest_cost = cost + rest.size() * kUnknownEnglishCostPerKey;
+        if (rest_cost < best.cost) {
+          best = {absl::StrCat(reading, ToTypedReading(rest)), rest_cost};
+        }
+      }
+    }
+  }
+
+  void AddEnglishWords(size_t begin, int cost, absl::string_view reading) {
+    // From the longest word, to find "authorization" before "author".
+    for (size_t size = std::min(kMaxEnglishSize, romaji_.size() - begin);
+         size >= kMinEnglishSize; --size) {
+      const absl::string_view key = romaji_.substr(begin, size);
+      const std::optional<EnglishWord> word = FindWord(key);
+      if (!word.has_value()) {
+        continue;
+      }
+      if (IsReadableAsJapanese(key)) {
+        // The shorter words are only parts of a word to be left as Japanese.
+        return;
+      }
+      ScoredReading& path = paths_[begin + size];
+      const absl::string_view typed = typed_.substr(begin, size);
+      const bool has_uppercase = HasUppercase(typed);
+      const int new_cost = cost + GetEnglishCost(*word, has_uppercase);
+      if (new_cost < path.cost) {
+        path = {absl::StrCat(reading, has_uppercase ? typed : word->value),
+                new_cost};
+      }
+    }
+  }
+
+  std::optional<EnglishWord> FindWord(absl::string_view key) const {
+    if (const auto it = learned_words_.find(key); it != learned_words_.end()) {
+      const int extra_size =
+          std::max<int>(key.size(), kMaxUsualLearnedSize) -
+          kMaxUsualLearnedSize;
+      return EnglishWord{
+          .value = it->second,
+          .level = kLearnedWordLevel +
+                   extra_size * kLearnedWordLevelPerExtraLetter};
+    }
+    return LookupEnglishWord(key);
+  }
+
+  static int GetEnglishCost(const EnglishWord& word, bool has_uppercase) {
+    // Many mistyped keys look like short words, but not with uppercase letters.
+    const int short_penalty =
+        word.value.size() <= 3 && !has_uppercase ? kShortEnglishPenalty : 0;
+    return kEnglishCost + word.level * kEnglishCostPerLevel + short_penalty;
+  }
+
+  // Returns the best costs at each position of `reading`.
+  std::vector<BestCosts> GetCosts(absl::string_view reading, uint16_t begin_id,
+                                  int begin_cost) const {
+    std::vector<BestCosts> costs(reading.size() + 1);
+    costs[0] = {{begin_id, begin_cost}};
+    for (size_t pos = 0; pos < reading.size();
+         pos += strings::OneCharLen(reading[pos])) {
+      AddWords(pos, Lookup(reading, pos, 1), costs[pos], costs);
+    }
+    return costs;
+  }
+
+  int ConnectTo(const BestCosts& from, uint16_t lid) const {
+    int best = kUnreachable;
+    for (const auto& [rid, cost] : from) {
+      best = std::min(best, cost + GetTransitionCost(rid, lid));
+    }
+    return best;
+  }
+
+  const absl::string_view typed_;
+  const std::string lowercase_;
+  const absl::string_view romaji_;  // Refers to `lowercase_`.
+  const LearnedWords learned_words_;
+  // The best paths that end with an English word, by the position in `romaji_`.
+  std::vector<ScoredReading> paths_;
+};
+
+// Returns true if `key` was made from `romaji` typed with the default table.
+bool IsTypedInRomaji(absl::string_view romaji, absl::string_view key) {
+  if (romaji.size() > kMaxRomajiSize) {
     return false;
   }
-  // Kana input has kana here. Uppercase letters are typed for Latin words.
-  if (!std::all_of(romaji.begin(), romaji.end(), [](char c) {
-        return absl::ascii_isprint(c) && !absl::ascii_isupper(c);
+  // Kana input has kana here. Spaces are typed only between Latin words.
+  if (!std::all_of(romaji.begin(), romaji.end(), absl::ascii_isgraph)) {
+    return false;
+  }
+  // The composer stops making kana after the beginning of a URL. It also does
+  // after an uppercase letter, but then "-", "," and "." can be Japanese.
+  const absl::string_view symbols = HasUppercase(romaji) ? "-,." : "";
+  if (romaji == key && !std::all_of(key.begin(), key.end(), [&](char c) {
+        return absl::ascii_isalpha(c) || absl::StrContains(symbols, c);
       })) {
     return false;
   }
-  if (!HasLatinLetter(key) && strings::CharsLen(key) < kMinReadingChars) {
-    return false;
+  return ToTypedReading(romaji) == key;
+}
+
+// The composer keeps the keys in Latin letters after a single uppercase letter,
+// as in "Meetingdesu". Returns the reading, like "Meetingです", if some of them
+// are Japanese.
+std::optional<std::string> FindJapaneseAfterUppercase(
+    const engine::Modules& modules, const ConversionOptions& options,
+    absl::string_view romaji, absl::string_view key) {
+  std::optional<ScoredReading> english =
+      EnglishFinder(modules, options, romaji).Find();
+  if (!english.has_value() || english->reading == key) {
+    return std::nullopt;
   }
-  return ToReading(romaji) == key;
+  // "Hello," is English, although "," is read as "、".
+  const std::string without_symbols = absl::StrReplaceAll(
+      english->reading, {{"、", ""}, {"。", ""}, {"ー", ""}});
+  if (std::all_of(without_symbols.begin(), without_symbols.end(),
+                  absl::ascii_isascii)) {
+    return std::nullopt;
+  }
+  // Japanese names like "Toyota" are not "Toy" and "おた".
+  const std::string japanese = ToReading(absl::AsciiStrToLower(romaji));
+  if (!HasLatinLetter(japanese) &&
+      ReadingScorer(modules, options, japanese).GetTypedCost() <=
+          english->cost) {
+    return std::nullopt;
+  }
+  return std::move(english->reading);
 }
 
 }  // namespace
@@ -410,15 +715,33 @@ TypingCorrector::TypingCorrector(const engine::Modules& modules)
 std::optional<std::string> TypingCorrector::Correct(
     absl::string_view romaji, absl::string_view key,
     const ConversionOptions& options) const {
-  if (!IsCorrectable(romaji, key)) {
+  if (!IsTypedInRomaji(romaji, key)) {
     return std::nullopt;
   }
 
+  if (HasUppercase(romaji)) {
+    return FindJapaneseAfterUppercase(modules_, options, romaji, key);
+  }
+
+  const bool has_latin_letter = HasLatinLetter(key);
   const ReadingScorer scorer(modules_, options, key);
-  // Latin letters left in the reading are a sure sign of a mistake.
-  int cost_to_beat =
-      scorer.GetTypedCost() - (HasLatinLetter(key) ? 0 : kMinGain);
   std::optional<std::string> best_reading;
+  // Latin letters left in the reading are a sure sign of English or a mistake.
+  int cost_to_beat =
+      has_latin_letter ? kUnreachable : scorer.GetTypedCost() - kMinGain;
+  if (std::optional<ScoredReading> english =
+          EnglishFinder(modules_, options, romaji).Find();
+      english.has_value() && english->cost < cost_to_beat) {
+    cost_to_beat = english->cost;
+    best_reading = std::move(english->reading);
+  }
+
+  if (romaji.size() < kMinRomajiSize || HasLatinLetterBeforeDigit(key) ||
+      (!has_latin_letter && strings::CharsLen(key) < kMinReadingChars)) {
+    return best_reading;
+  }
+  // A mistyped key must also be more natural than the Latin letters.
+  cost_to_beat = std::min(cost_to_beat, scorer.GetTypedCost());
   for (const auto& [reading, penalty] : GetCorrectedReadings(romaji, key)) {
     const int cost = scorer.GetCost(reading) + penalty;
     if (cost < cost_to_beat) {

@@ -49,8 +49,12 @@ namespace engine {
 struct ConversionPreferences {
   bool use_history;
 
-  // If true, a mistyped romaji key is corrected.
+  // If true, a mistyped romaji key is corrected, and English words typed in
+  // romaji are found.
   bool use_typing_correction = false;
+
+  // If true, Convert() fails unless `use_typing_correction` had an effect.
+  bool require_typing_correction = false;
 
   // This is a flag to check if the converter should return the suggestion
   // or not. Indeed, the design is actually twisted, because clients should

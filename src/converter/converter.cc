@@ -46,8 +46,10 @@
 #include "absl/random/random.h"
 #include "absl/strings/ascii.h"
 #include "absl/strings/str_cat.h"
+#include "absl/strings/str_replace.h"
 #include "absl/strings/string_view.h"
 #include "absl/types/span.h"
+#include "base/japanese_util.h"
 #include "base/util.h"
 #include "base/vlog.h"
 #include "composer/composer.h"
@@ -571,14 +573,36 @@ void Converter::ApplyConversion(Segments* segments,
   ApplyPostProcessing(request, segments);
 }
 
+namespace {
+// Returns `value` with the Latin letters of `reading` in half width, because
+// the conversion of "pushする" can be "ｐｕｓｈする".
+std::string ToHalfWidthLatinLetters(absl::string_view reading,
+                                    std::string value) {
+  for (const char& c : reading) {
+    if (absl::ascii_isalpha(c)) {
+      const absl::string_view letter(&c, 1);
+      absl::StrReplaceAll(
+          {{japanese_util::HalfWidthAsciiToFullWidthAscii(letter), letter}},
+          &value);
+    }
+  }
+  return value;
+}
+}  // namespace
+
 void Converter::MaybeInsertTypingCorrection(const ConversionRequest& request,
                                             Segments* segments) const {
   if (!request.options().use_typing_correction ||
       request.config().preedit_method() != config::Config::ROMAN) {
     return;
   }
+  ConversionOptions options = request.options();
+  if (request.incognito_mode() || request.effective_history_learning_level() ==
+                                      config::Config::NO_HISTORY) {
+    options.enable_user_history_for_conversion = false;
+  }
   const std::optional<std::string> reading = typing_corrector_.Correct(
-      request.composer().GetRawString(), request.key(), request.options());
+      request.composer().GetRawString(), request.key(), options);
   if (!reading.has_value()) {
     return;
   }
@@ -596,8 +620,12 @@ void Converter::MaybeInsertTypingCorrection(const ConversionRequest& request,
       ConversionSegmentsToResult(segments->conversion_segments());
   std::optional<prediction::Result> corrected =
       ConversionSegmentsToResult(corrected_segments.conversion_segments());
-  if (!literal.has_value() || !corrected.has_value() ||
-      literal->value == corrected->value) {
+  if (!literal.has_value() || !corrected.has_value()) {
+    return;
+  }
+  corrected->value =
+      ToHalfWidthLatinLetters(*reading, std::move(corrected->value));
+  if (literal->value == corrected->value) {
     return;
   }
   const size_t segment_count = segments->conversion_segments_size();

@@ -176,6 +176,13 @@ bool EngineConverter::Convert(const composer::Composer& composer,
     ResetState();
     return false;
   }
+  if (preferences.require_typing_correction &&
+      !(segments_.conversion_segment(0).candidate(0).attributes &
+        converter::Attribute::TYPING_CORRECTION)) {
+    converter_->CancelConversion(&segments_);
+    ResetState();
+    return false;
+  }
 
   segment_index_ = 0;
   state_ = CONVERSION;

@@ -42,6 +42,7 @@
 #include "dictionary/dictionary_mock.h"
 #include "dictionary/dictionary_token.h"
 #include "engine/modules.h"
+#include "prediction/user_history_storage.h"
 #include "request/options.h"
 #include "testing/gmock.h"
 #include "testing/gunit.h"
@@ -51,6 +52,10 @@ namespace {
 
 using ::testing::_;
 using ::testing::AnyNumber;
+using ::testing::HasSubstr;
+using ::testing::Not;
+using ::testing::Optional;
+using ::testing::Return;
 using ::testing::StrEq;
 
 class TypingCorrectorTest : public ::testing::Test {
@@ -68,7 +73,20 @@ class TypingCorrectorTest : public ::testing::Test {
     return corrector_->Correct(romaji, key, ConversionOptions());
   }
 
- private:
+  // Commits `value` for `key`, like F10 and Enter.
+  void Learn(absl::string_view key, absl::string_view value,
+             bool removed = false) {
+    prediction::UserHistoryStorage::Entry entry;
+    entry.set_key(key);
+    entry.set_value(value);
+    entry.set_suggestion_freq(1);
+    entry.set_removed(removed);
+    // The end of loading would clear the entry.
+    modules_->GetUserHistoryStorage().Wait();
+    modules_->GetUserHistoryStorage().Insert(std::move(entry));
+  }
+
+ protected:
   std::unique_ptr<engine::Modules> modules_;
   std::unique_ptr<TypingCorrector> corrector_;
 };
@@ -97,9 +115,142 @@ TEST_F(TypingCorrectorTest, KeepsCorrectInput) {
 TEST_F(TypingCorrectorTest, KeepsShortInput) {
   EXPECT_EQ(Correct("", ""), std::nullopt);
   EXPECT_EQ(Correct("k", "k"), std::nullopt);
-  EXPECT_EQ(Correct("pc", "pc"), std::nullopt);
   // "きょり" is 3 characters, too short to tell a mistake from a rare word.
   EXPECT_EQ(Correct("kyori", "きょり"), std::nullopt);
+}
+
+TEST_F(TypingCorrectorTest, FindsEnglishWords) {
+  EXPECT_EQ(Correct("readmewokaku", "れあdめをかく"), "readmeをかく");
+  EXPECT_EQ(Correct("kyouhameetingdesu", "きょうはめえちんgです"),
+            "きょうはmeetingです");
+  // Two words, written with uppercase letters.
+  EXPECT_EQ(Correct("githubnipushsuru", "ぎてゅbにぷshする"),
+            "GitHubにpushする");
+  // Without Japanese.
+  EXPECT_EQ(Correct("github", "ぎてゅb"), "GitHub");
+  EXPECT_EQ(Correct("pc", "pc"), "PC");
+  // "ん" before the word is typed with one "n".
+  EXPECT_EQ(Correct("nihonchromewo", "にほんchろめを"), "にほんChromeを");
+}
+
+TEST_F(TypingCorrectorTest, FindsEnglishWordsBeforeKeysOfOneKana) {
+  // "lw" waits for "lwa", so "o" after it is not read as "を" while typing.
+  EXPECT_EQ(Correct("urlwokaku", "うrlwおかく"), "URLをかく");
+  EXPECT_EQ(Correct("branchwokaku", "bらんchをかく"), "branchをかく");
+}
+
+TEST_F(TypingCorrectorTest, FindsEnglishWordsKeptWhileTyping) {
+  // The composer keeps "chrome" at the beginning in Latin letters.
+  EXPECT_EQ(Correct("chrome", "chrome"), "Chrome");
+  EXPECT_EQ(Correct("chromewokaku", "chromeをかく"), "Chromeをかく");
+}
+
+TEST_F(TypingCorrectorTest, KeepsSymbolsBetweenDigits) {
+  EXPECT_EQ(Correct("3.14arigtaou", "3.14ありgたおう"), "3.14ありがとう");
+  EXPECT_EQ(Correct("1,000-2,000nomeeting", "1,000-2,000のめえちんg"),
+            "1,000-2,000のmeeting");
+}
+
+TEST_F(TypingCorrectorTest, KeepsLettersBeforeDigits) {
+  EXPECT_EQ(Correct("mp3wokaku", "mp3をかく"), std::nullopt);
+  EXPECT_EQ(Correct("v1.2.3wokaku", "v1.2.3をかく"), std::nullopt);
+}
+
+TEST_F(TypingCorrectorTest, DoesNotSplitLongerEnglishWords) {
+  // "tax" and "author" are words, too.
+  EXPECT_EQ(Correct("taxidekaku", "たぃでかく"), "taxiでかく");
+  EXPECT_THAT(Correct("authorizationwokaku", "あうてょりざちおんをかく"),
+              Not(Optional(HasSubstr("author"))));
+}
+
+TEST_F(TypingCorrectorTest, KeepsDomainNames) {
+  EXPECT_EQ(Correct("github.com", "ぎてゅb.こm"), std::nullopt);
+  EXPECT_EQ(Correct("arigatou@gmail.com", "ありがとう@gまいl.こm"),
+            std::nullopt);
+}
+
+TEST_F(TypingCorrectorTest, KeepsUrls) {
+  EXPECT_EQ(Correct("http://github.com", "http://github.com"), std::nullopt);
+  EXPECT_EQ(Correct("www.google.com", "www.google.com"), std::nullopt);
+}
+
+TEST_F(TypingCorrectorTest, FindsEnglishWordsReadAsSmallKana) {
+  EXPECT_EQ(Correct("hello", "へっぉ"), "hello");
+  EXPECT_EQ(Correct("linuxnokoma-ndo", "ぃぬんおこまーんど"),
+            "Linuxのこまーんど");
+  // Latin letters are left in "commit" alone, but not in the sentence.
+  EXPECT_EQ(Correct("commitsitekudasai", "こっみつぃてください"),
+            "commitしてください");
+}
+
+TEST_F(TypingCorrectorTest, PrefersMistypedJapaneseToUnnaturalEnglish) {
+  // "rig" and "rem" are English words.
+  EXPECT_EQ(Correct("arigtaou", "ありgたおう"), "ありがとう");
+  EXPECT_EQ(Correct("wasuremsita", "わすれmした"), "わすれました");
+}
+
+TEST_F(TypingCorrectorTest, KeepsEnglishWordsReadableAsRomaji) {
+  // "make" and "home" can be "まけ" and "ほめ", so only F10 makes them English.
+  EXPECT_EQ(Correct("homeru", "ほめる"), std::nullopt);
+  EXPECT_EQ(Correct("makewogithubni", "まけをぎてゅbに"), "まけをGitHubに");
+}
+
+TEST_F(TypingCorrectorTest, FindsWordsInHistory) {
+  EXPECT_NE(Correct("herdrwotukau", "へrdrをつかう"), "herdrをつかう");
+  Learn("へrdr", "herdr");
+  EXPECT_EQ(Correct("herdrwotukau", "へrdrをつかう"), "herdrをつかう");
+  // Also in a sentence that was once committed in Latin letters.
+  Learn("へrdrをひらく", "herdrwohiraku");
+  EXPECT_EQ(Correct("herdrwohiraku", "へrdrをひらく"), "herdrをひらく");
+  // The learned letter case is preferred to the one in the list.
+  Learn("ぎてゅb", "GITHUB");
+  EXPECT_EQ(Correct("githubwotukau", "ぎてゅbをつかう"), "GITHUBをつかう");
+}
+
+TEST_F(TypingCorrectorTest, DoesNotUseUnavailableHistory) {
+  Learn("へrdr", "herdr", /*removed=*/true);
+  EXPECT_NE(Correct("herdrwotukau", "へrdrをつかう"), "herdrをつかう");
+
+  Learn("へrdr", "herdr");
+  EXPECT_NE(corrector_->Correct("herdrwotukau", "へrdrをつかう",
+                                {.enable_user_history_for_conversion = false}),
+            "herdrをつかう");
+}
+
+TEST_F(TypingCorrectorTest, FindsWordsBeginningWithUppercase) {
+  // The composer keeps the keys after an uppercase letter in Latin letters.
+  EXPECT_EQ(Correct("kyouhaMeetingdesu", "きょうはMeetingdesu"),
+            "きょうはMeetingです");
+  EXPECT_EQ(Correct("Githubwokaku", "Githubwokaku"), "Githubをかく");
+  EXPECT_EQ(Correct("iPhonewokaku", "いPhonewokaku"), "iPhoneをかく");
+  EXPECT_EQ(Correct("Macdesu", "Macdesu"), "Macです");
+  // Unnatural as Japanese, although all keys can be kana.
+  EXPECT_EQ(Correct("Commitwokaku", "Commitwokaku"), "Commitをかく");
+  EXPECT_EQ(Correct("Githubwohiraku,hiraku.", "Githubwohiraku,hiraku."),
+            "Githubをひらく、ひらく。");
+}
+
+TEST_F(TypingCorrectorTest, KeepsJapaneseAfterUppercaseWords) {
+  // The composer makes kana again after two or more uppercase letters.
+  EXPECT_EQ(Correct("kyouhaPDFdesu", "きょうはPDFです"), std::nullopt);
+  EXPECT_EQ(Correct("kyouhaKSDwokaku", "きょうはKSDをかく"), std::nullopt);
+  EXPECT_EQ(Correct("githubnoKSDwokaku", "ぎてゅbのKSDをかく"),
+            "GitHubのKSDをかく");
+}
+
+TEST_F(TypingCorrectorTest, KeepsWordsBeginningWithUppercase) {
+  // Without Japanese.
+  EXPECT_EQ(Correct("Meeting", "Meeting"), std::nullopt);
+  EXPECT_EQ(Correct("Hellogithub", "Hellogithub"), std::nullopt);
+  EXPECT_EQ(Correct("Hello,", "Hello,"), std::nullopt);
+  EXPECT_EQ(Correct("Hello,Github.", "Hello,Github."), std::nullopt);
+  EXPECT_EQ(Correct("Hello World", "Hello World"), std::nullopt);
+  // "Toy", "Tan" and "Graf" are words, too.
+  EXPECT_EQ(Correct("Toyota", "Toyota"), std::nullopt);
+  EXPECT_EQ(Correct("Tanaka", "Tanaka"), std::nullopt);
+  EXPECT_EQ(Correct("Grafana", "Grafana"), std::nullopt);
+  EXPECT_EQ(Correct("Github.com", "Github.com"), std::nullopt);
+  EXPECT_EQ(Correct("Http://github.com", "Http://github.com"), std::nullopt);
 }
 
 TEST_F(TypingCorrectorTest, KeepsUppercaseInput) {
@@ -121,6 +272,30 @@ TEST_F(TypingCorrectorTest, KeepsTooLongInput) {
     key += "です";
   }
   EXPECT_EQ(Correct(romaji, key), std::nullopt);
+}
+
+TEST(TypingCorrectorUserDictionaryTest, DoesNotUseSuppressedHistory) {
+  auto user_dictionary = std::make_unique<dictionary::MockUserDictionary>();
+  EXPECT_CALL(*user_dictionary, LookupPrefix(_, _)).Times(AnyNumber());
+  EXPECT_CALL(*user_dictionary, IsSuppressedEntry(_, _))
+      .WillRepeatedly(Return(false));
+  EXPECT_CALL(*user_dictionary,
+              IsSuppressedEntry(StrEq("へrdr"), StrEq("herdr")))
+      .WillRepeatedly(Return(true));
+  absl::StatusOr<std::unique_ptr<engine::Modules>> modules =
+      engine::ModulesPresetBuilder()
+          .PresetUserDictionary(std::move(user_dictionary))
+          .Build(std::make_unique<testing::TestDataManager>());
+  CHECK_OK(modules);
+  prediction::UserHistoryStorage::Entry entry;
+  entry.set_key("へrdr");
+  entry.set_value("herdr");
+  (*modules)->GetUserHistoryStorage().Wait();
+  (*modules)->GetUserHistoryStorage().Insert(std::move(entry));
+  const TypingCorrector corrector(**modules);
+
+  EXPECT_NE(corrector.Correct("herdrwotukau", "へrdrをつかう", {}),
+            "herdrをつかう");
 }
 
 TEST(TypingCorrectorUserDictionaryTest, UsesWordsAllowedByOptions) {
