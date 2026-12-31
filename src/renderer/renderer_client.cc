@@ -113,11 +113,16 @@ class RendererLauncher : public RendererLauncherInterface {
       absl::string_view name, absl::string_view path,
       bool disable_renderer_path_check,
       IPCClientFactoryInterface* ipc_client_factory_interface) override {
-    if (Status() == RendererStatus::RENDERER_LAUNCHING ||
-        Status() == RendererStatus::RENDERER_READY ||
-        Status() == RendererStatus::RENDERER_TIMEOUT) {
+    const RendererStatus status = Status();
+    if (status == RendererStatus::RENDERER_LAUNCHING ||
+        status == RendererStatus::RENDERER_TIMEOUT) {
       // Renderer is already launching.
-      // The renderer is still up and running when in the pending command state.
+      return;
+    }
+    if (status == RendererStatus::RENDERER_READY &&
+        !IsRetryIntervalPassed()) {
+      // The renderer may not accept connections yet. After the interval, it is
+      // not running anymore. The installer terminates it on every update.
       return;
     }
     SetStatus(RendererStatus::RENDERER_LAUNCHING);
@@ -170,8 +175,7 @@ class RendererLauncher : public RendererLauncherInterface {
         return false;
       case RendererStatus::RENDERER_TIMEOUT:
       case RendererStatus::RENDERER_TERMINATED:
-        if (error_times_ <= kMaxErrorTimes &&
-            Clock::GetAbslTime() - last_launch_time_ >= kRetryIntervalTime) {
+        if (error_times_ <= kMaxErrorTimes && IsRetryIntervalPassed()) {
           return true;
         }
         MOZC_VLOG(1) << "never re-launch renderer";
@@ -211,6 +215,10 @@ class RendererLauncher : public RendererLauncherInterface {
     RENDERER_TERMINATED = 4,
     RENDERER_FATAL = 5,
   };
+
+  bool IsRetryIntervalPassed() const {
+    return Clock::GetAbslTime() - last_launch_time_ >= kRetryIntervalTime;
+  }
 
   RendererStatus Status() const ABSL_LOCKS_EXCLUDED(mu_) {
     absl::MutexLock l(mu_);
@@ -339,6 +347,10 @@ class RendererLauncher : public RendererLauncherInterface {
   std::optional<BackgroundFuture<void>> launcher_;
 };
 
+std::unique_ptr<RendererLauncherInterface> CreateRendererLauncher() {
+  return std::make_unique<RendererLauncher>();
+}
+
 RendererClient::RendererClient(
     absl::string_view name,
     IPCClientFactoryInterface* absl_nullable ipc_client_factory_for_testing,
@@ -347,7 +359,7 @@ RendererClient::RendererClient(
     : is_window_visible_(false),
       version_mismatch_nums_(0),
       name_(name),
-      default_renderer_launcher_(std::make_unique<RendererLauncher>()),
+      default_renderer_launcher_(CreateRendererLauncher()),
       ipc_client_factory_for_testing_(ipc_client_factory_for_testing),
       renderer_launcher_for_testing_(renderer_launcher_for_testing),
       disable_renderer_path_check_for_testing_(

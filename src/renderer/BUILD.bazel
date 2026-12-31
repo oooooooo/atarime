@@ -92,9 +92,12 @@ mozc_cc_test(
     tags = ["noandroid"],
     deps = [
         ":renderer_client",
+        "//base:clock_mock",
         "//base:number_util",
+        "//base:random",
         "//base:version",
         "//ipc",
+        "//ipc:named_event",
         "//protocol:commands_cc_proto",
         "//protocol:renderer_cc_proto",
         "//testing:gunit_main",

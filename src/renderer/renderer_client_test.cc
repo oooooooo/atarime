@@ -39,10 +39,14 @@
 #include "absl/strings/str_join.h"
 #include "absl/strings/str_split.h"
 #include "absl/strings/string_view.h"
+#include "absl/time/clock.h"
 #include "absl/time/time.h"
+#include "base/clock_mock.h"
 #include "base/number_util.h"
+#include "base/random.h"
 #include "base/version.h"
 #include "ipc/ipc.h"
+#include "ipc/named_event.h"
 #include "protocol/commands.pb.h"
 #include "protocol/renderer_command.pb.h"
 #include "testing/gunit.h"
@@ -511,6 +515,89 @@ TEST_F(RendererClientTest, SetPendingCommandTest) {
     EXPECT_TRUE(client->ExecCommand(command));
     EXPECT_FALSE(launcher_.is_set_pending_command_called());
   }
+}
+
+class RendererLauncherTest : public ::testing::Test {
+ protected:
+  RendererLauncherTest()
+      : clock_(absl::UnixEpoch() + absl::Hours(1)),
+        factory_(client_params_),
+        ready_event_(service_name_),
+        launcher_(CreateRendererLauncher()) {
+    launcher_->set_suppress_error_dialog(true);
+    // On Windows, the event stays signaled while `ready_event_` exists, so that
+    // it is not too late even if the fake renderer exits at once.
+    NamedEventNotifier(service_name_).Notify();
+  }
+
+  // Shows candidates while the renderer cannot be connected.
+  void ShowCandidates() {
+    commands::RendererCommand command;
+    command.set_type(commands::RendererCommand::UPDATE);
+    command.set_visible(true);
+    launcher_->SetPendingCommand(command);
+    launcher_->StartRenderer(service_name_, kFakeRendererPath,
+                             /*disable_renderer_path_check=*/true, &factory_);
+  }
+
+  // Tells the launcher that the renderer is ready, as the renderer does.
+  // Notifies repeatedly, because the launcher makes a new event on each launch
+  // on Linux.
+  bool WaitUntilAvailable() {
+    for (int i = 0; i < 100 && !launcher_->IsAvailable(); ++i) {
+      NamedEventNotifier(service_name_).Notify();
+      absl::SleepFor(absl::Milliseconds(50));
+    }
+    return launcher_->IsAvailable();
+  }
+
+  bool IsRendererAvailable() const { return launcher_->IsAvailable(); }
+
+  int num_shown_candidates() const { return client_params_.counter; }
+
+  ScopedClockMock clock_;
+
+ private:
+  // Any program will do, because the test sends the events of the renderer.
+#ifdef _WIN32
+  static constexpr char kFakeRendererPath[] =
+      "C:\\Windows\\System32\\hostname.exe";
+#else   // _WIN32
+  static constexpr char kFakeRendererPath[] = "/bin/true";
+#endif  // _WIN32
+
+  // Events are shared among processes, so tests running at the same time need
+  // different names.
+  const std::string service_name_ =
+      absl::StrCat(kTestServiceName, ".", Random().Utf8String(16, 'a', 'z'));
+  IPCClientParams client_params_;
+  TestIPCClientFactory factory_;
+  NamedEventListener ready_event_;
+  std::unique_ptr<RendererLauncherInterface> launcher_;
+};
+
+// The installer terminates the renderer on every update of the IME, while
+// applications keep running.
+TEST_F(RendererLauncherTest, ShowsCandidatesAfterRendererIsTerminated) {
+  ShowCandidates();
+  ASSERT_TRUE(WaitUntilAvailable());
+  ASSERT_EQ(num_shown_candidates(), 1);
+
+  clock_->Advance(absl::Minutes(1));
+  ShowCandidates();
+  ASSERT_TRUE(WaitUntilAvailable());
+  EXPECT_EQ(num_shown_candidates(), 2);
+}
+
+// https://github.com/google/mozc/issues/912
+TEST_F(RendererLauncherTest, DoesNotLaunchRendererTwiceInShortTime) {
+  ShowCandidates();
+  ASSERT_TRUE(WaitUntilAvailable());
+
+  clock_->Advance(absl::Seconds(1));
+  ShowCandidates();
+  EXPECT_TRUE(IsRendererAvailable());
+  EXPECT_EQ(num_shown_candidates(), 1);
 }
 
 }  // namespace

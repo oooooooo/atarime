@@ -77,6 +77,9 @@ class RendererLauncherInterface {
   virtual void set_suppress_error_dialog(bool suppress) = 0;
 };
 
+// Creates the launcher that starts the renderer process.
+std::unique_ptr<RendererLauncherInterface> CreateRendererLauncher();
+
 // IPC-based client for out-proc renderer.
 class RendererClient final : public RendererInterface {
  public:
