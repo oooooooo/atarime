@@ -573,8 +573,8 @@
     </message>
     <message>
         <location filename="config_dialog.cc" line="175"/>
-        <source>A -- L (without G)</source>
-        <translation>A -- L（G を除く）</translation>
+        <source>Home row</source>
+        <translation>ホームポジション</translation>
     </message>
     <message>
         <location filename="config_dialog.cc" line="156"/>

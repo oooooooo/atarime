@@ -172,7 +172,7 @@ ConfigDialog::ConfigDialog()
   selectionShortcutModeComboBox->addItem(tr("No shortcut"));
   selectionShortcutModeComboBox->addItem(tr("1 -- 9"));
   selectionShortcutModeComboBox->addItem(tr("A -- L"));
-  selectionShortcutModeComboBox->addItem(tr("A -- L (without G)"));
+  selectionShortcutModeComboBox->addItem(tr("Home row"));
 
   historyLearningLevelComboBox->addItem(tr("Yes"));
   historyLearningLevelComboBox->addItem(tr("Yes (don't record new data)"));

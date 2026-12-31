@@ -567,8 +567,8 @@
     </message>
     <message>
         <location filename="config_dialog.cc" line="175"/>
-        <source>A -- L (without G)</source>
-        <translation>A–L (without G)</translation>
+        <source>Home row</source>
+        <translation>Home row</translation>
     </message>
     <message>
         <location filename="config_dialog.cc" line="156"/>
