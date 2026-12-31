@@ -64,6 +64,7 @@
 #include "prediction/predictor_interface.h"
 #include "prediction/result.h"
 #include "protocol/commands.pb.h"
+#include "protocol/config.pb.h"
 #include "request/conversion_request.h"
 #include "request/request_util.h"
 #include "rewriter/rewriter_interface.h"
@@ -165,6 +166,7 @@ Converter::Converter(std::unique_ptr<engine::Modules> modules,
       user_dictionary_(modules_->GetUserDictionary()),
       history_reconstructor_(modules_->GetPosMatcher()),
       reverse_converter_(*immutable_converter_),
+      typing_corrector_(*modules_),
       general_noun_id_(pos_matcher_.GetGeneralNounId()) {
   DCHECK(immutable_converter_);
   predictor_ = predictor_factory(*modules_, *this, *immutable_converter_);
@@ -184,6 +186,7 @@ bool Converter::StartConversion(const ConversionRequest& request,
 
   segments->InitForConvert(key);
   ApplyConversion(segments, request);
+  MaybeInsertTypingCorrection(request, segments);
   return IsValidSegments(request, *segments);
 }
 
@@ -428,10 +431,17 @@ bool Converter::CommitSegmentValueInternal(
     return false;
   }
 
+  // The candidate after a typing correction is the best one for the typed keys,
+  // so choosing it is not a preference to learn.
+  const bool is_best_candidate =
+      candidate_index == 0 ||
+      (candidate_index == 1 && (segment->candidate(0).attributes &
+                                Attribute::TYPING_CORRECTION));
+
   segment->set_segment_type(segment_type);
   segment->move_candidate(candidate_index, 0);
 
-  if (candidate_index != 0) {
+  if (!is_best_candidate) {
     segment->mutable_candidate(0)->attributes |= Attribute::RERANKED;
   }
 
@@ -559,6 +569,53 @@ void Converter::ApplyConversion(Segments* segments,
 
   MaybeApplyPredictionToConversion(request, segments);
   ApplyPostProcessing(request, segments);
+}
+
+void Converter::MaybeInsertTypingCorrection(const ConversionRequest& request,
+                                            Segments* segments) const {
+  if (!request.options().use_typing_correction ||
+      request.config().preedit_method() != config::Config::ROMAN) {
+    return;
+  }
+  const std::optional<std::string> reading = typing_corrector_.Correct(
+      request.composer().GetRawString(), request.key(), request.options());
+  if (!reading.has_value()) {
+    return;
+  }
+
+  const ConversionRequest corrected_request =
+      ConversionRequestBuilder()
+          .SetConversionRequestView(request)
+          .SetKey(*reading)
+          .Build();
+  Segments corrected_segments = *segments;
+  corrected_segments.InitForConvert(*reading);
+  ApplyConversion(&corrected_segments, corrected_request);
+
+  const std::optional<prediction::Result> literal =
+      ConversionSegmentsToResult(segments->conversion_segments());
+  std::optional<prediction::Result> corrected =
+      ConversionSegmentsToResult(corrected_segments.conversion_segments());
+  if (!literal.has_value() || !corrected.has_value() ||
+      literal->value == corrected->value) {
+    return;
+  }
+  const size_t segment_count = segments->conversion_segments_size();
+  Candidate* candidate =
+      segments->mutable_conversion_segment(0)->push_front_candidate();
+  // Not the corrected reading, because the keys must match the composition when
+  // the segments are resized or the conversion is canceled.
+  candidate->key = request.key();
+  candidate->content_key = candidate->key;
+  candidate->value = std::move(corrected->value);
+  candidate->content_value = candidate->value;
+  candidate->lid = corrected->lid;
+  candidate->rid = corrected->rid;
+  candidate->description = "入力補正";
+  candidate->attributes = Attribute::TYPING_CORRECTION |
+                          Attribute::NO_LEARNING |
+                          Attribute::NO_VARIANTS_EXPANSION;
+  candidate->converted_segment_count = segment_count;
 }
 
 bool Converter::ResizeSegmentsByResult(const ConversionRequest& request,

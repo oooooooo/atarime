@@ -4634,6 +4634,41 @@ TEST_F(EngineConverterTest, FocusLeftAfterMultiSegmentCandidateSelection) {
   }
 }
 
+TEST_F(EngineConverterTest, CommitAllSegmentsNextToMultiSegmentCandidate) {
+  auto fake_converter = std::make_shared<FakeConverter>();
+  EngineConverter converter(fake_converter, request_, config_);
+
+  Segments segments;
+  Segment* segment0 = segments.add_segment();
+  segment0->set_key("ありg");
+  converter::Candidate* full_sentence = segment0->add_candidate();
+  full_sentence->key = "ありgたおう";
+  full_sentence->value = "ありがとう";
+  full_sentence->converted_segment_count = 2;
+  converter::Candidate* literal = segment0->add_candidate();
+  literal->key = "ありg";
+  literal->value = "蟻g";
+  Segment* segment1 = segments.add_segment();
+  segment1->set_key("たおう");
+  converter::Candidate* rest = segment1->add_candidate();
+  rest->key = "たおう";
+  rest->value = "倒う";
+
+  composer_->InsertCharacterPreedit("ありgたおう");
+  SetupConversionSegments(segments, &converter);
+  converter.CandidateNext(*composer_);
+  converter.Commit(*composer_, commands::Context::default_instance());
+
+  const Segments& committed =
+      fake_converter->last_finish_conversion_input_segments();
+  ASSERT_EQ(committed.conversion_segments_size(), 2);
+  EXPECT_EQ(committed.conversion_segment(0).candidate(0).value, "蟻g");
+  EXPECT_EQ(committed.conversion_segment(0).segment_type(),
+            Segment::FIXED_VALUE);
+  EXPECT_EQ(committed.conversion_segment(1).segment_type(),
+            Segment::FIXED_VALUE);
+}
+
 TEST_F(EngineConverterTest, FocusNavigationWithSpan3Candidate) {
   ASSERT_OK_AND_ASSIGN(std::unique_ptr<Engine> engine,
                        TestDataEngineFactory::Create());

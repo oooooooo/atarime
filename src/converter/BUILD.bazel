@@ -633,6 +633,7 @@ mozc_cc_library(
         ":inner_segment",
         ":reverse_converter",
         ":segments",
+        ":typing_corrector",
         "//base:util",
         "//base:vlog",
         "//composer",
@@ -642,6 +643,7 @@ mozc_cc_library(
         "//prediction:predictor_interface",
         "//prediction:result",
         "//protocol:commands_cc_proto",
+        "//protocol:config_cc_proto",
         "//request:conversion_request",
         "//request:request_util",
         "//rewriter:rewriter_interface",
@@ -969,6 +971,43 @@ py_test(
     deps = [
         ":gen_boundary_data_lib",
         "@abseil-py//absl/testing:absltest",
+    ],
+)
+
+mozc_cc_library(
+    name = "typing_corrector",
+    srcs = ["typing_corrector.cc"],
+    hdrs = ["typing_corrector.h"],
+    deps = [
+        ":connector",
+        ":segmenter",
+        "//base:japanese_util",
+        "//base/strings:unicode",
+        "//dictionary:dictionary_interface",
+        "//dictionary:dictionary_token",
+        "//dictionary:pos_matcher",
+        "//engine:modules",
+        "//request:options",
+        "@com_google_absl//absl/strings",
+    ],
+)
+
+mozc_cc_test(
+    name = "typing_corrector_test",
+    size = "small",
+    srcs = ["typing_corrector_test.cc"],
+    deps = [
+        ":typing_corrector",
+        "//data_manager/testing:test_data_manager",
+        "//dictionary:dictionary_interface",
+        "//dictionary:dictionary_mock",
+        "//dictionary:dictionary_token",
+        "//engine:modules",
+        "//request:options",
+        "//testing:gunit_main",
+        "@com_google_absl//absl/log:check",
+        "@com_google_absl//absl/status:statusor",
+        "@com_google_absl//absl/strings",
     ],
 )
 

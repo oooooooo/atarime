@@ -48,6 +48,7 @@
 #include "converter/immutable_converter_interface.h"
 #include "converter/reverse_converter.h"
 #include "converter/segments.h"
+#include "converter/typing_corrector.h"
 #include "dictionary/dictionary_interface.h"
 #include "dictionary/pos_matcher.h"
 #include "engine/modules.h"
@@ -265,6 +266,11 @@ class Converter final : public ConverterInterface {
   void ApplyPostProcessing(const ConversionRequest& request,
                            Segments* segments) const;
 
+  // If the romaji seems to be mistyped, inserts the conversion of the corrected
+  // reading before the other candidates. It covers all conversion segments.
+  void MaybeInsertTypingCorrection(const ConversionRequest& request,
+                                   Segments* segments) const;
+
   std::unique_ptr<engine::Modules> modules_;
   std::unique_ptr<const ImmutableConverterInterface> immutable_converter_;
   std::unique_ptr<prediction::PredictorInterface> predictor_;
@@ -274,6 +280,7 @@ class Converter final : public ConverterInterface {
   const dictionary::UserDictionaryInterface& user_dictionary_;
   const HistoryReconstructor history_reconstructor_;
   const ReverseConverter reverse_converter_;
+  const TypingCorrector typing_corrector_;
   const uint16_t general_noun_id_ = std::numeric_limits<uint16_t>::max();
 };
 }  // namespace converter

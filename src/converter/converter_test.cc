@@ -4299,5 +4299,138 @@ TEST_F(ConverterTest, StartPredictionRealtimeTopPreservesUserDictionary) {
   EXPECT_TRUE(top.attributes & Attribute::USER_DICTIONARY);
 }
 
+class ConverterTypingCorrectionTest : public ConverterTest {
+ protected:
+  // Converts `romaji`, typed key by key, like the Space key does.
+  void Convert(absl::string_view romaji, Segments* segments) {
+    Convert(romaji, config::Config::default_instance(),
+            {.use_typing_correction = true}, segments);
+  }
+
+  void Convert(absl::string_view romaji, const config::Config& config,
+               ConversionRequest::Options options, Segments* segments) {
+    auto table = std::make_shared<composer::Table>();
+    ASSERT_TRUE(table->InitializeWithRequestAndConfig(
+        commands::Request::default_instance(), config));
+    composer::Composer composer(table, commands::Request::default_instance(),
+                                config);
+    for (const char key : romaji) {
+      composer.InsertCharacter(std::string(1, key));
+    }
+    const ConversionRequest request =
+        ConversionRequestBuilder()
+            .SetComposer(composer)
+            .SetConfigView(config)
+            .SetOptions(std::move(options))
+            .Build();
+    ASSERT_TRUE(converter_->StartConversion(request, segments));
+  }
+
+  static bool HasCorrection(const Segments& segments) {
+    for (const Segment& segment : segments.conversion_segments()) {
+      for (size_t i = 0; i < segment.candidates_size(); ++i) {
+        if (segment.candidate(i).attributes & Attribute::TYPING_CORRECTION) {
+          return true;
+        }
+      }
+    }
+    return false;
+  }
+
+  const std::unique_ptr<Converter> converter_ = CreateStubbedConverter();
+};
+
+TEST_F(ConverterTypingCorrectionTest, CorrectionIsFirstCandidate) {
+  Segments literal;
+  Convert("watashinonamaeha", &literal);
+  ASSERT_FALSE(HasCorrection(literal));
+
+  Segments segments;
+  Convert("watashinonamaehaarigtaou", &segments);
+
+  const Segment& first = segments.conversion_segment(0);
+  ASSERT_GE(first.candidates_size(), 2);
+  const Candidate& corrected = first.candidate(0);
+  EXPECT_TRUE(corrected.value.ends_with("ありがとう") ||
+              corrected.value.ends_with("有難う"))
+      << corrected.value;
+  EXPECT_EQ(corrected.key, "わたしのなまえはありgたおう");
+  EXPECT_EQ(corrected.description, "入力補正");
+  EXPECT_TRUE(corrected.attributes & Attribute::TYPING_CORRECTION);
+  EXPECT_TRUE(corrected.attributes & Attribute::NO_LEARNING);
+  EXPECT_EQ(corrected.converted_segment_count,
+            segments.conversion_segments_size());
+}
+
+TEST_F(ConverterTypingCorrectionTest, LiteralConversionFollowsCorrection) {
+  Segments segments;
+  Convert("arigtaou", &segments);
+
+  ASSERT_TRUE(HasCorrection(segments));
+  std::string literal_key;
+  for (const Segment& segment : segments.conversion_segments()) {
+    literal_key += segment.key();
+  }
+  EXPECT_EQ(literal_key, "ありgたおう");
+  const Segment& first = segments.conversion_segment(0);
+  ASSERT_GE(first.candidates_size(), 2);
+  EXPECT_FALSE(first.candidate(1).attributes & Attribute::TYPING_CORRECTION);
+  EXPECT_EQ(first.candidate(1).key, first.key());
+}
+
+TEST_F(ConverterTypingCorrectionTest, CorrectionHasPosIdsOfCorrectSentence) {
+  // The next conversion is connected to these ids after the commit.
+  Segments expected;
+  Convert("watashinonamaehaarigatou", &expected);
+  Segments segments;
+  Convert("watashinonamaehaarigtaou", &segments);
+
+  ASSERT_TRUE(HasCorrection(segments));
+  const Candidate& corrected = segments.conversion_segment(0).candidate(0);
+  EXPECT_NE(corrected.lid, 0);
+  EXPECT_NE(corrected.rid, 0);
+  EXPECT_EQ(corrected.lid, expected.conversion_segment(0).candidate(0).lid);
+  EXPECT_EQ(corrected.rid,
+            expected.conversion_segments().back().candidate(0).rid);
+}
+
+TEST_F(ConverterTypingCorrectionTest, LiteralConversionIsNotReranked) {
+  Segments segments;
+  Convert("arigtaou", &segments);
+  ASSERT_TRUE(HasCorrection(segments));
+  ASSERT_GE(segments.conversion_segment(0).candidates_size(), 3);
+
+  // The candidate after the correction would be the first one without it.
+  Segments literal = segments;
+  ASSERT_TRUE(converter_->CommitSegmentValue(&literal, 0, 1));
+  EXPECT_FALSE(literal.conversion_segment(0).candidate(0).attributes &
+               Attribute::RERANKED);
+
+  Segments other = segments;
+  ASSERT_TRUE(converter_->CommitSegmentValue(&other, 0, 2));
+  EXPECT_TRUE(other.conversion_segment(0).candidate(0).attributes &
+              Attribute::RERANKED);
+}
+
+TEST_F(ConverterTypingCorrectionTest, CorrectInputIsKept) {
+  Segments segments;
+  Convert("arigatou", &segments);
+  EXPECT_FALSE(HasCorrection(segments));
+}
+
+TEST_F(ConverterTypingCorrectionTest, KanaInputIsKept) {
+  config::Config config;
+  config.set_preedit_method(config::Config::KANA);
+  Segments segments;
+  Convert("arigtaou", config, {.use_typing_correction = true}, &segments);
+  EXPECT_FALSE(HasCorrection(segments));
+}
+
+TEST_F(ConverterTypingCorrectionTest, NotCorrectedUnlessRequested) {
+  Segments segments;
+  Convert("arigtaou", config::Config::default_instance(), {}, &segments);
+  EXPECT_FALSE(HasCorrection(segments));
+}
+
 }  // namespace converter
 }  // namespace mozc

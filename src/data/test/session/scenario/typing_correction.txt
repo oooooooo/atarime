@@ -1,0 +1,58 @@
+# This file tests the candidate that corrects a mistyped romaji key.
+
+SEND_KEY	ON
+RESET_CONTEXT
+SWITCH_COMPOSITION_MODE	HIRAGANA
+
+# The typed kana are not changed until SPACE is pressed.
+SEND_KEYS	arigtaou
+EXPECT_PREEDIT	ありｇたおう
+
+# The corrected conversion is the first candidate.
+SEND_KEY	SPACE
+EXPECT_PREEDIT	ありがとう
+EXPECT_SEGMENTS_SIZE	1
+
+# The next candidate goes back to the conversion of the typed keys.
+SEND_KEY	SPACE
+EXPECT_CANDIDATE	0	ありがとう
+EXPECT_CANDIDATE_DESCRIPTION	ありがとう	入力補正
+EXPECT_PREEDIT	ありgたおう
+
+# Canceling the conversion shows the typed keys again.
+SEND_KEY	ESC
+EXPECT_PREEDIT	ありｇたおう
+
+# ENTER commits the corrected conversion.
+SEND_KEY	SPACE
+SEND_KEY	ENTER
+EXPECT_RESULT	ありがとう
+
+# The corrected conversion covers all segments, and the segments can still be
+# resized.
+SEND_KEYS	watashinonamaehaarigtaou
+SEND_KEY	SPACE
+EXPECT_SEGMENTS_SIZE	1
+SEND_KEY	Shift LEFT
+EXPECT_CONSUMED	true
+SEND_KEY	ESC
+SEND_KEY	ESC
+
+# Transliteration uses the typed keys.
+SEND_KEYS	watashinonamaehaarigtaou
+SEND_KEY	F7
+EXPECT_PREEDIT	ワタシノナマエハアリｇタオウ
+SEND_KEY	ESC
+SEND_KEY	ESC
+
+# The correction does not appear while typing.
+SEND_KEYS	arigtaou
+EXPECT_NOT_IN_ALL_CANDIDATE_WORDS	ありがとう
+SEND_KEY	ESC
+
+# Correctly typed keys are converted as before.
+SEND_KEYS	arigatou
+SEND_KEY	SPACE
+EXPECT_PREEDIT	ありがとう
+SEND_KEY	SPACE
+SEND_KEY	ENTER

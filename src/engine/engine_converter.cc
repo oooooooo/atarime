@@ -157,6 +157,7 @@ bool EngineConverter::Convert(const composer::Composer& composer,
   DCHECK(config_);
   ConversionRequest::Options options;
   options.enable_user_history_for_conversion = preferences.use_history;
+  options.use_typing_correction = preferences.use_typing_correction;
   SetRequestType(ConversionRequest::CONVERSION, options);
   const ConversionRequest conversion_request =
       ConversionRequestBuilder()
@@ -745,12 +746,14 @@ void EngineConverter::Commit(const composer::Composer& composer,
     return;
   }
 
-  for (size_t i = 0; i < segments_.conversion_segments_size();
-       i += GetSegmentSpan(i)) {
+  for (size_t i = 0; i < segments_.conversion_segments_size();) {
     const int cand_idx = GetCandidateIndexForConverter(i);
+    // CommitSegmentValue() reorders the candidates.
+    const size_t span = GetSegmentSpan(i);
     if (!converter_->CommitSegmentValue(&segments_, i, cand_idx)) {
       LOG(WARNING) << "Failed to commit segment " << i;
     }
+    i += span;
   }
   CommitSegmentsSize(state_, context);
   DCHECK(request_);

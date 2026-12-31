@@ -103,6 +103,10 @@ struct ConversionOptions {
   // Please refer to session/internal/keymap.h
   bool enable_user_history_for_conversion = true;
 
+  // If true, the conversion of the corrected reading is added as the first
+  // candidate when the romaji seems to be mistyped.
+  bool use_typing_correction = false;
+
   // If true, enable kana modifier insensitive conversion.
   bool kana_modifier_insensitive_conversion = true;
 

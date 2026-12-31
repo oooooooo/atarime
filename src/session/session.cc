@@ -2359,8 +2359,11 @@ bool Session::Convert(commands::Command* command) {
     }
   }
 
-  if (!context_->mutable_converter()->Convert(context_->composer(),
-                                              context_->client_context())) {
+  ConversionPreferences preferences =
+      context_->converter().conversion_preferences();
+  preferences.use_typing_correction = true;
+  if (!context_->mutable_converter()->Convert(
+          context_->composer(), context_->client_context(), preferences)) {
     LOG(ERROR) << "Conversion failed for some reasons.";
     OutputComposition(command);
     return true;
