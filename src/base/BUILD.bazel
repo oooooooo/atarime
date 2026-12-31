@@ -31,6 +31,7 @@ load("@com_google_protobuf//bazel:cc_proto_library.bzl", "cc_proto_library")
 load("@com_google_protobuf//bazel:proto_library.bzl", "proto_library")
 load(
     "//:build_defs.bzl",
+    "MOZC_TAGS",
     "mozc_cc_library",
     "mozc_cc_test",
     "mozc_py_binary",
@@ -43,10 +44,25 @@ load(
     "LINUX_MOZC_DOCUMENT_DIR",
     "LINUX_MOZC_SERVER_DIR",
 )
+load("//bazel:build_label.bzl", "build_label_header")
 load("//bazel:run_build_tool.bzl", "mozc_run_build_tool")
 load("//build_tools:embed_file.bzl", "mozc_embed_file")
 
 package(default_visibility = ["//:__subpackages__"])
+
+build_label_header(
+    name = "build_label_h",
+    out = "build_label.h",
+    tags = MOZC_TAGS.WIN_ONLY,
+    target_compatible_with = ["@platforms//os:windows"],
+)
+
+mozc_cc_library(
+    name = "build_label",
+    hdrs = [":build_label.h"],
+    tags = MOZC_TAGS.WIN_ONLY,
+    target_compatible_with = ["@platforms//os:windows"],
+)
 
 mozc_cc_library(
     name = "init_mozc",

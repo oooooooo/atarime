@@ -47,10 +47,10 @@
 #include <string>
 #include <utility>
 
+#include "base/build_label.h"
 #include "base/win32/com.h"
 #include "base/win32/com_implements.h"
 #include "win32/base/tsf_profile.h"
-#include "win32/tip/build_label.h"
 #include "win32/tip/tip_dll_module.h"
 #include "win32/tip/tip_lang_bar_callback.h"
 #include "win32/tip/tip_resource.h"

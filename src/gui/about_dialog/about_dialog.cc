@@ -42,6 +42,10 @@
 #include "base/version.h"
 #include "gui/base/util.h"
 
+#ifdef _WIN32
+#include "base/build_label.h"
+#endif  // _WIN32
+
 namespace mozc {
 namespace gui {
 namespace {
@@ -69,8 +73,9 @@ QString ReplaceString(const QString &str) {
           "https://support.google.com/gboard/community?hl=ja");
   Replace(replaced, "[ForumName]", QObject::tr("product forum"));
 #else  // GOOGLE_JAPANESE_INPUT_BUILD
-  Replace(replaced, "[ProductUrl]", "https://github.com/google/mozc");
-  Replace(replaced, "[ForumUrl]", "https://github.com/google/mozc/issues");
+  Replace(replaced, "[ProductUrl]", "https://github.com/oooooooo/atarime");
+  Replace(replaced, "[ForumUrl]",
+          "https://github.com/oooooooo/atarime/issues");
   Replace(replaced, "[ForumName]", QObject::tr("issues"));
 #endif  // GOOGLE_JAPANESE_INPUT_BUILD
 
@@ -96,8 +101,14 @@ AboutDialog::AboutDialog(QWidget *parent)
   window_palette.setColor(QPalette::WindowText, QColor(0, 0, 0));
   setPalette(window_palette);
   setAutoFillBackground(true);
+#ifdef _WIN32
+  version_label->setText(
+      QString::fromWCharArray(kBuildLabel) + " (Mozc " +
+      QString::fromStdString(Version::GetMozcVersion()) + ")");
+#else   // _WIN32
   std::string version_info = "(" + Version::GetMozcVersion() + ")";
   version_label->setText(QLatin1String(version_info.c_str()));
+#endif  // _WIN32
   GuiUtil::ReplaceWidgetLabels(this);
 
   QPalette palette;
