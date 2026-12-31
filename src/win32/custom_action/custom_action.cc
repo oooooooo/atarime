@@ -58,6 +58,7 @@
 #include "client/client_interface.h"
 #include "config/config_handler.h"
 #include "renderer/renderer_client.h"
+#include "win32/base/files_in_use.h"
 #include "win32/base/input_dll.h"
 #include "win32/base/omaha_util.h"
 #include "win32/base/tsf_profile.h"
@@ -363,6 +364,16 @@ UINT __stdcall SaveCustomActionData(MSIHANDLE msi_handle) {
     return ERROR_INSTALL_FAILURE;
   }
 
+  // Programs may still use the files renamed by the previous update, so the
+  // suffix has to be new each time.
+  const std::wstring suffix =
+      L"." + std::to_wstring(::GetTickCount64()) + L".old";
+  if (!SetProperty(msi_handle, L"RenameFilesInUse", suffix) ||
+      !SetProperty(msi_handle, L"RenameFilesInUseRollback", suffix)) {
+    LOG_ERROR_FOR_OMAHA();
+    return ERROR_INSTALL_FAILURE;
+  }
+
   // store the current settings of the cache service.
   std::wstring backup;
   if (!mozc::CacheServiceManager::BackupStateAsString(&backup)) {
@@ -378,6 +389,30 @@ UINT __stdcall SaveCustomActionData(MSIHANDLE msi_handle) {
     LOG_ERROR_FOR_OMAHA();
     return ERROR_INSTALL_FAILURE;
   }
+  return ERROR_SUCCESS;
+}
+
+// [Return='ignore']
+UINT __stdcall RenameFilesInUse(MSIHANDLE msi_handle) {
+  DEBUG_BREAK_FOR_DEBUGGER();
+  const std::wstring suffix = GetProperty(msi_handle, L"CustomActionData");
+  if (suffix.empty()) {
+    return ERROR_INSTALL_FAILURE;
+  }
+  mozc::win32::RenameFilesInUse(
+      mozc::win32::Utf8ToWide(mozc::SystemUtil::GetServerDirectory()), suffix);
+  return ERROR_SUCCESS;
+}
+
+// [Return='ignore']
+UINT __stdcall RenameFilesInUseRollback(MSIHANDLE msi_handle) {
+  DEBUG_BREAK_FOR_DEBUGGER();
+  const std::wstring suffix = GetProperty(msi_handle, L"CustomActionData");
+  if (suffix.empty()) {
+    return ERROR_INSTALL_FAILURE;
+  }
+  mozc::win32::RestoreRenamedFiles(
+      mozc::win32::Utf8ToWide(mozc::SystemUtil::GetServerDirectory()), suffix);
   return ERROR_SUCCESS;
 }
 

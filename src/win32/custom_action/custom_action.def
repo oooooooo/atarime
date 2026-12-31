@@ -9,6 +9,8 @@ EXPORTS
     RestoreUserIMEEnvironment
     HideCancelButton
     SaveCustomActionData
+    RenameFilesInUse
+    RenameFilesInUseRollback
     RestoreServiceState
     StopCacheService
     InitialInstallation

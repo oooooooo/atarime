@@ -86,6 +86,13 @@ UINT __stdcall FixupConfigFilePermission(MSIHANDLE msi_handle);
 // these data explicitly to CustomCationData.
 UINT __stdcall SaveCustomActionData(MSIHANDLE msi_handle);
 
+// Renames the installed files that running programs have loaded. Otherwise,
+// Windows Installer spends about a minute on finding the programs.
+UINT __stdcall RenameFilesInUse(MSIHANDLE msi_handle);
+
+// A rollback custom action for RenameFilesInUse.
+UINT __stdcall RenameFilesInUseRollback(MSIHANDLE msi_handle);
+
 // Restore the settings of the cache service as it was.
 // This custom action may start the cache service if needed.
 UINT __stdcall RestoreServiceState(MSIHANDLE msi_handle);
