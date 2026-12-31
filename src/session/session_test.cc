@@ -3953,6 +3953,62 @@ TEST_F(SessionTest, SpaceIsHalfWidthAndShiftSpaceIsFullWidthByDefault) {
   EXPECT_RESULT("　", command);
 }
 
+TEST_F(SessionTest, CtrlSpaceTogglesIme) {
+  config::Config config = config::ConfigHandler::DefaultConfig();
+  config.set_session_keymap(config::Config::MSIME);
+
+  Session session(*engine_);
+  session.SetConfig(config);
+  session.SetKeyMapManager(std::make_shared<keymap::KeyMapManager>(config));
+  InitSessionToDirect(&session);
+
+  commands::Command command;
+  EXPECT_TRUE(SendKey("Ctrl Space", &session, &command));
+  EXPECT_TRUE(command.output().consumed());
+  EXPECT_EQ(session.context().state(), ImeContext::PRECOMPOSITION);
+
+  EXPECT_TRUE(SendKey("Ctrl Space", &session, &command));
+  EXPECT_TRUE(command.output().consumed());
+  EXPECT_EQ(session.context().state(), ImeContext::DIRECT);
+
+  // What the user has typed is committed, not lost.
+  EXPECT_TRUE(SendKey("Ctrl Space", &session, &command));
+  InsertCharacterChars("a", &session, &command);
+  EXPECT_TRUE(SendKey("Ctrl Space", &session, &command));
+  EXPECT_RESULT("あ", command);
+  EXPECT_EQ(session.context().state(), ImeContext::DIRECT);
+
+  EXPECT_TRUE(SendKey("Ctrl Space", &session, &command));
+  InsertCharacterChars("a", &session, &command);
+  EXPECT_TRUE(SendKey("Space", &session, &command));
+  EXPECT_EQ(session.context().state(), ImeContext::CONVERSION);
+  EXPECT_TRUE(SendKey("Ctrl Space", &session, &command));
+  EXPECT_TRUE(command.output().has_result());
+  EXPECT_EQ(session.context().state(), ImeContext::DIRECT);
+}
+
+TEST_F(SessionTest, TurningOnImeAgainKeepsInput) {
+  config::Config config = config::ConfigHandler::DefaultConfig();
+  config.set_session_keymap(config::Config::MSIME);
+
+  Session session(*engine_);
+  session.SetConfig(config);
+  session.SetKeyMapManager(std::make_shared<keymap::KeyMapManager>(config));
+  InitSessionToPrecomposition(&session);
+
+  commands::Command command;
+  InsertCharacterChars("a", &session, &command);
+  EXPECT_TRUE(SendKey("ON", &session, &command));
+  EXPECT_EQ(session.context().state(), ImeContext::COMPOSITION);
+  EXPECT_EQ(GetComposition(command), "あ");
+
+  EXPECT_TRUE(SendKey("Space", &session, &command));
+  const std::string converted = GetComposition(command);
+  EXPECT_TRUE(SendKey("ON", &session, &command));
+  EXPECT_EQ(session.context().state(), ImeContext::CONVERSION);
+  EXPECT_EQ(GetComposition(command), converted);
+}
+
 TEST_F(SessionTest, InsertSpaceToggled) {
   Session session(*engine_);
   config::Config config;
@@ -5340,23 +5396,6 @@ TEST_F(SessionTest, Issue2282319) {
   EXPECT_TRUE(SendKey("Ctrl Shift Space", &session, &command));
   EXPECT_TRUE(command.output().consumed());
   EXPECT_PREEDIT("a　", command);  // Full-width space
-}
-
-TEST_F(SessionTest, Issue2297060) {
-  // This is a unittest against http://b/2297060.
-  // Ctrl-Space is not working
-  config::Config config;
-  config.set_session_keymap(config::Config::MSIME);
-
-  Session session(*engine_);
-  auto key_map_manager = std::make_shared<keymap::KeyMapManager>(config);
-  InitSessionToPrecomposition(&session);
-  session.SetConfig(config);
-  session.SetKeyMapManager(key_map_manager);
-
-  commands::Command command;
-  EXPECT_TRUE(SendKey("Ctrl Space", &session, &command));
-  EXPECT_FALSE(command.output().consumed());
 }
 
 TEST_F(SessionTest, Issue2379374) {

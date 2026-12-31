@@ -444,6 +444,21 @@ bool ConvertToKeyEventMain(const VirtualKey& virtual_key, BYTE scan_code,
     return true;
   }
 
+  // The keymap cannot name the Win keys, so Ctrl + Win is sent as the key that
+  // turns the IME on or off. Other combinations are shortcuts of Windows.
+  if (*modifer_keys == std::set<KeyEvent::ModifierKey>{KeyEvent::CTRL}) {
+    switch (virtual_key.virtual_key()) {
+      case VK_RWIN:
+        key->set_special_key(KeyEvent::ON);
+        modifer_keys->clear();
+        return true;
+      case VK_LWIN:
+        key->set_special_key(KeyEvent::OFF);
+        modifer_keys->clear();
+        return true;
+    }
+  }
+
   // Modifier keys should be handled.
   // Due to the anomaly of Mozc protocol, |modifer_keys| should be set even
   // when this is the key-up message of the modifier key.

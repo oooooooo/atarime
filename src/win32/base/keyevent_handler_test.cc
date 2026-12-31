@@ -2840,6 +2840,65 @@ TEST_F(KeyEventHandlerTest, KanjiKeyIssue7970379) {
   }
 }
 
+// Ctrl + right Win turns the IME on, and Ctrl + left Win turns it off.
+TEST_F(KeyEventHandlerTest, CtrlWinTurnsImeOnAndOff) {
+  constexpr BYTE kPressed = 0x80;
+
+  Output mock_output;
+  mock_output.set_consumed(true);
+  MockState mock(mock_output);
+  KeyboardMock keyboard(false);
+
+  InputBehavior behavior;
+  behavior.direct_mode_keys = GetDefaultDirectModeKeys();
+
+  const auto press = [&](int vk, bool open, const KeyboardStatus& status) {
+    InputState state;
+    state.logical_conversion_mode = IME_CMODE_NATIVE | IME_CMODE_FULLSHAPE;
+    state.visible_conversion_mode = state.logical_conversion_mode;
+    state.open = open;
+    InputState next_state;
+    Output output;
+    return TestableKeyEventHandler::ImeToAsciiEx(
+        VirtualKey::FromVirtualKey(vk), 0, true, status, behavior, state,
+        Context(), mock.mutable_client(), &keyboard, &next_state, &output);
+  };
+  const auto sent_key = [&] {
+    commands::Input input;
+    EXPECT_TRUE(mock.GetGeneratedRequest(&input));
+    EXPECT_EQ(input.type(), commands::Input::SEND_KEY);
+    EXPECT_EQ(input.key().modifier_keys_size(), 0);
+    return input.key().special_key();
+  };
+
+  KeyboardStatus ctrl;
+  ctrl.SetState(VK_CONTROL, kPressed);
+
+  KeyEventHandlerResult result = press(VK_RWIN, false, ctrl);
+  EXPECT_TRUE(result.should_be_eaten);
+  EXPECT_TRUE(result.should_be_sent_to_server);
+  EXPECT_EQ(sent_key(), commands::KeyEvent::ON);
+
+  result = press(VK_LWIN, true, ctrl);
+  EXPECT_TRUE(result.should_be_eaten);
+  EXPECT_TRUE(result.should_be_sent_to_server);
+  EXPECT_EQ(sent_key(), commands::KeyEvent::OFF);
+
+  // Nothing changes when the IME is already off.
+  EXPECT_FALSE(press(VK_LWIN, false, ctrl).should_be_sent_to_server);
+
+  // The Win keys and other shortcuts with them are left to Windows.
+  KeyboardStatus ctrl_shift = ctrl;
+  ctrl_shift.SetState(VK_SHIFT, kPressed);
+  KeyboardStatus ctrl_alt = ctrl;
+  ctrl_alt.SetState(VK_MENU, kPressed);
+  for (const KeyboardStatus& status :
+       {KeyboardStatus(), ctrl_shift, ctrl_alt}) {
+    EXPECT_FALSE(press(VK_RWIN, false, status).should_be_eaten);
+    EXPECT_FALSE(press(VK_LWIN, true, status).should_be_eaten);
+  }
+}
+
 // Temporal alphanumeric mode will be stored into |visible_conversion_mode|.
 TEST_F(KeyEventHandlerTest, Issue8524269ComebackMode) {
   constexpr bool kKanaLocked = false;
