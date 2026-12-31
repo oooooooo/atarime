@@ -499,6 +499,7 @@ FAILED:	おんらいんしょっぴんぐ	オンライン・ショッピング	C
 FAILED:	おやどだい	親土台	Conversion Expected	お宿代	2.31.5712
 FAILED:	あしたはなにする	明日花にする	Conversion Expected	明日は何する	2.31.5712
 OK:	かねはらって	金払って	Conversion Expected	金払って	3.35.6354
+OK:	つきなかば	月半ば	Conversion Expected	月半ば	3.35.6354
 OK:	たしました	足しました	Conversion Expected	足しました	2.26.4695
 OK:	こじんよう	個人用	Conversion Expected	個人用	2.26.4695
 OK:	からめて	絡めて	Conversion Expected	絡めて	2.26.4695

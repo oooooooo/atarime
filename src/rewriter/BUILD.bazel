@@ -988,7 +988,6 @@ mozc_cc_library(
     hdrs = ["emoji_rewriter.h"],
     deps = [
         ":rewriter_interface",
-        ":rewriter_util",
         "//base:bits",
         "//base:japanese_util",
         "//base:vlog",
@@ -1000,6 +999,7 @@ mozc_cc_library(
         "//protocol:config_cc_proto",
         "//request:conversion_request",
         "@com_google_absl//absl/algorithm:container",
+        "@com_google_absl//absl/container:flat_hash_set",
         "@com_google_absl//absl/log:check",
         "@com_google_absl//absl/strings",
         "@com_google_absl//absl/types:span",
@@ -1027,6 +1027,7 @@ mozc_cc_test(
         "//request:conversion_request",
         "//testing:gunit_main",
         "//testing:mozctest",
+        "@com_google_absl//absl/algorithm:container",
         "@com_google_absl//absl/container:btree",
         "@com_google_absl//absl/log:check",
         "@com_google_absl//absl/strings",

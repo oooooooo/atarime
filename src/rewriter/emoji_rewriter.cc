@@ -39,6 +39,7 @@
 #include <vector>
 
 #include "absl/algorithm/container.h"
+#include "absl/container/flat_hash_set.h"
 #include "absl/log/check.h"
 #include "absl/strings/match.h"
 #include "absl/strings/str_cat.h"
@@ -54,7 +55,6 @@
 #include "protocol/commands.pb.h"
 #include "protocol/config.pb.h"
 #include "request/conversion_request.h"
-#include "rewriter/rewriter_util.h"
 
 // EmojiRewriter:
 // Converts HIRAGANA strings to emoji characters, if they are names of emojis.
@@ -64,8 +64,9 @@ namespace {
 
 constexpr absl::string_view kEmoji = "絵文字";
 constexpr absl::string_view kEmojiKey = "えもじ";
-// Where to insert emoji candidate by default.
-constexpr size_t kDefaultInsertPos = 6;
+// Emojis are inserted after this number of words, which is the default page
+// size. Some words have so many emojis that they would hide the next words.
+constexpr size_t kNumWordsBeforeEmoji = 9;
 
 // List of <emoji value, emoji description>.
 using EmojiEntryList =
@@ -98,6 +99,18 @@ std::unique_ptr<converter::Candidate> CreateCandidate(
 int GetEmojiCost(const Segment& segment) {
   // Use the first candidate's cost (or 0 if not available).
   return segment.candidates_size() == 0 ? 0 : segment.candidate(0).cost;
+}
+
+size_t GetInsertPosition(const Segment& segment) {
+  // Candidates with the same value are shown only once.
+  absl::flat_hash_set<absl::string_view> words;
+  for (size_t i = 0; i < segment.candidates_size(); ++i) {
+    words.insert(segment.candidate(i).value);
+    if (words.size() > kNumWordsBeforeEmoji) {
+      return i;
+    }
+  }
+  return segment.candidates_size();
 }
 
 EmojiEntryList GatherAllEmojiData(absl::Span<const EmojiData> emoji_data,
@@ -208,9 +221,7 @@ bool EmojiRewriter::RewriteCandidates(Segments* segments) const {
     if (cands.empty()) {
       return false;
     }
-    const size_t insert_position =
-        RewriterUtil::CalculateInsertPosition(*segment, kDefaultInsertPos);
-    segment->insert_candidates(insert_position, std::move(cands));
+    segment->insert_candidates(GetInsertPosition(*segment), std::move(cands));
     return true;
   };
 

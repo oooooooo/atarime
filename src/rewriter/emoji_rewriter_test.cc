@@ -37,6 +37,7 @@
 #include <tuple>
 #include <vector>
 
+#include "absl/algorithm/container.h"
 #include "absl/container/btree_map.h"
 #include "absl/log/check.h"
 #include "absl/strings/string_view.h"
@@ -52,6 +53,7 @@
 #include "request/conversion_request.h"
 #include "rewriter/rewriter_interface.h"
 #include "rewriter/variants_rewriter.h"
+#include "testing/gmock.h"
 #include "testing/gunit.h"
 #include "testing/mozctest.h"
 
@@ -59,6 +61,7 @@ namespace mozc {
 namespace {
 
 using mozc::commands::Request;
+using ::testing::ElementsAre;
 
 constexpr char kEmoji[] = "えもじ";
 
@@ -318,9 +321,9 @@ TEST_F(EmojiRewriterTest, CheckInsertPosition) {
   // This test checks if emoji candidates are inserted into the expected
   // position.
 
-  // |kExpectPosition| has the same number with |kDefaultInsertPos| defined in
-  // emoji_rewriter.cc.
-  constexpr int kExpectPosition = 6;
+  // |kExpectPosition| has the same number with |kNumWordsBeforeEmoji| defined
+  // in emoji_rewriter.cc.
+  constexpr int kExpectPosition = 9;
 
   Segments segments;
   {
@@ -346,6 +349,36 @@ TEST_F(EmojiRewriterTest, CheckInsertPosition) {
   const converter::Candidate& candidate = segment.candidate(kExpectPosition);
   EXPECT_TRUE(EmojiRewriter::IsEmojiCandidate(candidate));
   EXPECT_EQ(candidate.value, "CAT");
+}
+
+TEST_F(EmojiRewriterTest, InsertsAfterFirstPageOfWords) {
+  // The candidates for つき in つきなかば. The same word is shown only once.
+  const std::vector<std::string> words = {
+      "つき", "付き", "突き", "つき", "ツキ", "付き", "付", "付き",
+      "築",   "槻",   "月",   "尽き", "月",   "着き", "ツキ"};
+  Segments segments;
+  Segment* segment = segments.push_back_segment();
+  segment->set_key("Neko");
+  for (const std::string& word : words) {
+    converter::Candidate* candidate = segment->add_candidate();
+    candidate->value = word;
+    candidate->content_key = "Neko";
+    candidate->content_value = word;
+  }
+  EXPECT_TRUE(rewriter_.Rewrite(ConvReq(config_, request_), &segments));
+
+  std::vector<std::string> words_before_emoji;
+  for (size_t i = 0; i < segment->candidates_size() &&
+                     !EmojiRewriter::IsEmojiCandidate(segment->candidate(i));
+       ++i) {
+    if (!absl::c_linear_search(words_before_emoji,
+                               segment->candidate(i).value)) {
+      words_before_emoji.push_back(segment->candidate(i).value);
+    }
+  }
+  EXPECT_THAT(words_before_emoji,
+              ElementsAre("つき", "付き", "突き", "ツキ", "付", "築", "槻",
+                          "月", "尽き"));
 }
 
 TEST_F(EmojiRewriterTest, QueryNormalization) {
