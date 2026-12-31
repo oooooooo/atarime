@@ -3092,6 +3092,13 @@ class SelectCandidateWithAsdfhjklTest : public SessionTest {
     InitSessionToPrecomposition(session_.get());
   }
 
+  // The number of candidates depends on the platform.
+  void LimitPageSize(int size) {
+    commands::Request request;
+    request.set_candidate_page_size(size);
+    session_->SetRequest(request);
+  }
+
   // Types `romaji`, converts it and returns the candidates that are shown.
   commands::CandidateWindow ShowCandidates(absl::string_view romaji) {
     InsertCharacterChars(romaji, session_.get(), &command_);
@@ -3165,7 +3172,8 @@ TEST_F(SelectCandidateWithAsdfhjklTest, TypesTextWhenKeysHaveNoCandidate) {
 }
 
 TEST_F(SelectCandidateWithAsdfhjklTest, IgnoresFirstKeyWithoutCandidate) {
-  const commands::CandidateWindow page = ShowCandidates("watashi");
+  LimitPageSize(12);
+  const commands::CandidateWindow page = ShowCandidates("ka");
   ASSERT_EQ(page.candidate_size(), 12);
   ASSERT_EQ(page.candidate(11).annotation().shortcut(), "lh");
   Type("lj");
@@ -3184,14 +3192,12 @@ TEST_F(SelectCandidateWithAsdfhjklTest, CommitCancelsFirstKey) {
 }
 
 TEST_F(SelectCandidateWithAsdfhjklTest, TypesTextWhenPageIsShort) {
-  ShowCandidates("gakkouni");
-  SendSpecialKey(commands::KeyEvent::PAGE_DOWN, session_.get(), &command_);
   // No candidate has the shortcuts that begin with "l".
-  ASSERT_LE(command_.output().candidate_window().candidate_size(), 7);
-  const std::string selected = GetSelectedValue();
+  LimitPageSize(7);
+  const commands::CandidateWindow page = ShowCandidates("ka");
+  ASSERT_EQ(page.candidate_size(), 7);
   Type("l");
-  EXPECT_THAT(command_.output().result().value(),
-              ::testing::StartsWith(selected));
+  EXPECT_EQ(command_.output().result().value(), page.candidate(1).value());
 }
 
 TEST_F(SessionTest, ShortcutWithCapsLockIssue5655743) {
