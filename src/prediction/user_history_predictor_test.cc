@@ -5832,6 +5832,7 @@ TEST_F(UserHistoryPredictorTest, PredictPrefixSpace) {
     context_.set_preceding_text("ラーメン　");
     convert_unigram("しぶや", "渋谷");
 
+    config_.set_space_character_form(config::Config::FUNDAMENTAL_INPUT_MODE);
     const ConversionRequest convreq = SetUpInputForSuggestionWithHistory(
         "", "らーめん", "ラーメン", &composer_, &segments_proxy);
     results = predictor->Predict(convreq);
