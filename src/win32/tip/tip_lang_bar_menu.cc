@@ -50,6 +50,7 @@
 #include "base/win32/com.h"
 #include "base/win32/com_implements.h"
 #include "win32/base/tsf_profile.h"
+#include "win32/tip/build_label.h"
 #include "win32/tip/tip_dll_module.h"
 #include "win32/tip/tip_lang_bar_callback.h"
 #include "win32/tip/tip_resource.h"
@@ -91,6 +92,11 @@ HRESULT TipLangBarMenuDataArray::Init(HINSTANCE instance,
       // Retrieve the menu text and button icon.
       ::LoadString(instance, menu[i].text_id_, &data.text_[0],
                    std::size(data.text_));
+      if (menu[i].text_id_ == IDS_ABOUT) {
+        const std::wstring about = data.text_;
+        ::StringCchPrintf(data.text_, std::size(data.text_), L"%s (%s)",
+                          about.c_str(), kBuildLabel);
+      }
     }
     data.flags_ = menu[i].flags_;
     data.item_id_ = menu[i].item_id_;

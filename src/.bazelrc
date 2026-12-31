@@ -82,6 +82,8 @@ test:macos_env   --test_tag_filters=-nomac
 
 ## Windows specific options
 common:windows_env --enable_runfiles
+# The label shown in the menu of the tray icon.
+build:windows_env --workspace_status_command="python build_tools/build_label.py"
 build:windows_env --build_tag_filters=-nowin
 test:windows_env   --test_tag_filters=-nowin
 

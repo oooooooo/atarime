@@ -39,6 +39,7 @@ load(
     "mozc_win32_resource_from_template",
 )
 load("//:config.bzl", "BRANDING")
+load("//bazel:build_label.bzl", "build_label_header")
 load(
     "//bazel/win32:build_defs.bzl",
     "features_gdi",
@@ -379,9 +380,19 @@ mozc_cc_library(
     target_compatible_with = ["@platforms//os:windows"],
 )
 
+build_label_header(
+    name = "build_label_h",
+    out = "build_label.h",
+    tags = MOZC_TAGS.WIN_ONLY,
+    target_compatible_with = ["@platforms//os:windows"],
+)
+
 mozc_cc_library(
     name = "tip_lang_bar_menu",
-    srcs = ["tip_lang_bar_menu.cc"],
+    srcs = [
+        "tip_lang_bar_menu.cc",
+        ":build_label.h",
+    ],
     hdrs = ["tip_lang_bar_menu.h"],
     features = features_gdi(),
     tags = MOZC_TAGS.WIN_ONLY,
@@ -395,6 +406,20 @@ mozc_cc_library(
         "//bazel/win32:user32",
         "//win32/base:tsf_profile",
         "@com_microsoft_wil//:wil",
+    ],
+)
+
+mozc_cc_test(
+    name = "tip_lang_bar_menu_test",
+    size = "small",
+    srcs = ["tip_lang_bar_menu_test.cc"],
+    tags = MOZC_TAGS.WIN_ONLY,
+    target_compatible_with = ["@platforms//os:windows"],
+    deps = [
+        ":mozc_tip_resource",
+        ":tip_lang_bar_menu",
+        ":tip_resource",
+        "//testing:gunit_main",
     ],
 )
 

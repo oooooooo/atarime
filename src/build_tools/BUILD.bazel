@@ -71,6 +71,26 @@ py_test(
 )
 
 mozc_py_library(
+    name = "build_label_lib",
+    srcs = ["build_label.py"],
+)
+
+mozc_py_binary(
+    name = "build_label",
+    srcs = ["build_label.py"],
+)
+
+py_test(
+    name = "build_label_test",
+    size = "small",
+    srcs = ["build_label_test.py"],
+    deps = [
+        ":build_label_lib",
+        "@abseil-py//absl/testing:absltest",
+    ],
+)
+
+mozc_py_library(
     name = "mozc_version_lib",
     srcs = ["mozc_version.py"],
 )
