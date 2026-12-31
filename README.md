@@ -1,14 +1,21 @@
-# Atarime
+# ![アイコン](src/data/images/win/product_icon.svg) Atarime
+
+> まず先に書いておくとこの自作 IME は残念ながら OSS としては公開せず自分専用です。そもそも IME は個々人が好きに作ればいいと思ってるからです。
+>
+> — voluntas「[自作 IME に切り替えた](https://voluntas.ghost.io/jisaku-ime/)」
+
+自分用です。GitHub Actions を無料で使うために公開しています。
 
 Atarime は、64 ビット版 Windows 用の日本語入力ソフト（IME）です。
-[Mozc](https://github.com/google/mozc) から派生したもので、次の点が Mozc と違います。
+[Mozc](https://github.com/google/mozc) から派生しました。
+
+## 特徴
 
 候補の選択：
 
 * ホームポジションのキーで候補を選べます。`a s d f h j k` で 1〜7 件目、
   `la ls ld lf lh lj lk ll` で 8〜15 件目を選びます。
-* 候補を一度に 15 件表示します（Mozc は 9 件）。
-* 絵文字は、語が 9 件並んだあとに出ます。語が絵文字に隠れません。
+* 絵文字は語が 9 件並んだあとに出るので、語が絵文字に隠れません。
 
 入力：
 
@@ -24,18 +31,10 @@ IME のオンとオフ：
 * Chrome のアドレスバーと、設定で登録したアプリでは、自動でオフになります。
   Windows Terminal は最初から登録されています。
 
-更新：
+その他：
 
-* Windows の再起動は要りません。
-* 起動中のアプリは、前面に出したときに新しい版へ切り替わります。
-  この機能がある版を初めて入れたときだけ、
-  それより前に起動したアプリを 1 回再起動してください。
-* トレイアイコンのメニューと「Atarime について」の画面に、ビルドした日時が出ます。
-
-Mozc の更新を取り込みやすくするため、フォルダ・ファイル・識別子の名前は Mozc のままです。
-
-Atarime は Google の製品ではありません。問題は Mozc ではなく、
-[Atarime の Issues](https://github.com/oooooooo/atarime/issues) に報告してください。
+* Mozc の更新を取り込みやすくするため、フォルダ・ファイル・識別子の名前は
+  Mozc のままです。
 
 ## インストール
 
