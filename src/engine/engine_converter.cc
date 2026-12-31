@@ -35,6 +35,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <cstdlib>
+#include <iterator>
 #include <limits>
 #include <memory>
 #include <optional>
@@ -42,10 +43,12 @@
 #include <utility>
 #include <vector>
 
+#include "absl/algorithm/container.h"
 #include "absl/log/check.h"
 #include "absl/log/log.h"
 #include "absl/strings/str_cat.h"
 #include "absl/strings/string_view.h"
+#include "absl/types/span.h"
 #include "base/text_normalizer.h"
 #include "base/util.h"
 #include "base/vlog.h"
@@ -71,32 +74,32 @@ namespace {
 using ::mozc::commands::Request;
 using ::mozc::config::Config;
 
-absl::string_view GetCandidateShortcuts(
+// Returns the keys to type to select each candidate on a page.
+absl::Span<const absl::string_view> GetCandidateShortcuts(
     config::Config::SelectionShortcut selection_shortcut) {
-  // Keyboard shortcut for candidates.
-  constexpr absl::string_view kShortcut123456789 = "123456789";
-  constexpr absl::string_view kShortcutASDFGHJKL = "asdfghjkl";
-  constexpr absl::string_view kShortcutASDFHJKL = "asdfhjkl";
-  constexpr absl::string_view kNoShortcut = "";
+  static constexpr absl::string_view kShortcut123456789[] = {
+      "1", "2", "3", "4", "5", "6", "7", "8", "9"};
+  static constexpr absl::string_view kShortcutASDFGHJKL[] = {
+      "a", "s", "d", "f", "g", "h", "j", "k", "l"};
+  // "l" is only the first of two keys, so that more candidates can be selected
+  // without leaving the home row.
+  static constexpr absl::string_view kShortcutASDFHJKL[] = {
+      "a",  "s",  "d",  "f",  "h",  "j",  "k", "la",
+      "ls", "ld", "lf", "lh", "lj", "lk", "ll"};
 
-  absl::string_view shortcut = kNoShortcut;
   switch (selection_shortcut) {
     case config::Config::SHORTCUT_123456789:
-      shortcut = kShortcut123456789;
-      break;
+      return kShortcut123456789;
     case config::Config::SHORTCUT_ASDFGHJKL:
-      shortcut = kShortcutASDFGHJKL;
-      break;
+      return kShortcutASDFGHJKL;
     case config::Config::SHORTCUT_ASDFHJKL:
-      shortcut = kShortcutASDFHJKL;
-      break;
+      return kShortcutASDFHJKL;
     case config::Config::NO_SHORTCUT:
-      break;
+      return {};
     default:
       LOG(WARNING) << "Unknown shortcuts type: " << selection_shortcut;
-      break;
+      return {};
   }
-  return shortcut;
 }
 
 // Calculate cursor offset for committed text.
@@ -1219,37 +1222,38 @@ void EngineConverter::CandidateMoveToPageIndex(const size_t index) {
   SegmentFocus();
 }
 
-bool EngineConverter::CandidateMoveToShortcut(const char shortcut) {
+bool EngineConverter::CandidateMoveToShortcut(
+    const absl::string_view shortcut) {
   DCHECK(CheckState(PREDICTION | CONVERSION));
 
-  if (!candidate_list_visible_) {
-    MOZC_VLOG(1) << "Candidate list is not displayed.";
+  const absl::Span<const absl::string_view> shortcuts = GetVisibleShortcuts();
+  const auto it = absl::c_find(shortcuts, shortcut);
+  if (it == shortcuts.end()) {
+    MOZC_VLOG(1) << "No candidate has the shortcut.";
     return false;
   }
 
-  const absl::string_view shortcuts(GetCandidateShortcuts(selection_shortcut_));
-  if (shortcuts.empty()) {
-    MOZC_VLOG(1) << "No shortcuts";
-    return false;
-  }
-
-  // Check if the input character is in the shortcut.
-  // TODO(komatsu): Support non ASCII characters such as Unicode and
-  // special keys.
-  const absl::string_view::size_type index = shortcuts.find(shortcut);
-  if (index == absl::string_view::npos) {
-    MOZC_VLOG(1) << "shortcut is not a member of shortcuts.";
-    return false;
-  }
-
-  if (!candidate_list_.MoveToPageIndex(index)) {
-    MOZC_VLOG(1) << "shortcut is out of the range.";
-    return false;
-  }
+  candidate_list_.MoveToPageIndex(std::distance(shortcuts.begin(), it));
   UpdateSelectedCandidateIndex();
   ResetResult();
   SegmentFocus();
   return true;
+}
+
+bool EngineConverter::IsShortcutPrefix(const absl::string_view keys) const {
+  return absl::c_any_of(GetVisibleShortcuts(), [&](absl::string_view shortcut) {
+    return shortcut.size() > keys.size() && shortcut.starts_with(keys);
+  });
+}
+
+absl::Span<const absl::string_view> EngineConverter::GetVisibleShortcuts()
+    const {
+  if (!candidate_list_visible_) {
+    return {};
+  }
+  const auto [begin, end] =
+      candidate_list_.GetPageRange(candidate_list_.focused_index());
+  return GetCandidateShortcuts(selection_shortcut_).subspan(0, end - begin);
 }
 
 void EngineConverter::SetCandidateListVisible(bool visible) {
@@ -1890,7 +1894,9 @@ void EngineConverter::UpdateCandidatePageSize() {
   const size_t num_shortcuts = GetCandidateShortcuts(selection_shortcut_).size();
   if (num_shortcuts > 0) {
     // A candidate without a key could not be selected by the shortcuts.
-    page_size = std::min(page_size, num_shortcuts);
+    page_size = request_->has_candidate_page_size()
+                    ? std::min(page_size, num_shortcuts)
+                    : num_shortcuts;
   }
   candidate_list_.set_page_size(page_size);
 }

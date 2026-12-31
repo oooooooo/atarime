@@ -328,14 +328,14 @@ void FillUsages(const Segment& segment, const CandidateList& cand_list,
   }
 }
 
-void FillShortcuts(absl::string_view shortcuts,
+void FillShortcuts(absl::Span<const absl::string_view> shortcuts,
                    commands::CandidateWindow* candidate_window_proto) {
   const size_t num_loop = std::min<size_t>(
       candidate_window_proto->candidate_size(), shortcuts.size());
   for (size_t i = 0; i < num_loop; ++i) {
     candidate_window_proto->mutable_candidate(i)
         ->mutable_annotation()
-        ->set_shortcut(shortcuts.substr(i, 1));
+        ->set_shortcut(shortcuts[i]);
   }
 }
 

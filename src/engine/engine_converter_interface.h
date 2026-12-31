@@ -245,7 +245,10 @@ class EngineConverterInterface {
   virtual void CandidateMoveToPageIndex(size_t index) = 0;
   // Move the focus to the candidate represented by the shortcut.  If
   // the shortcut is not bound with any candidate, false is returned.
-  virtual bool CandidateMoveToShortcut(char shortcut) = 0;
+  virtual bool CandidateMoveToShortcut(absl::string_view shortcut) = 0;
+  // Returns true if more keys after `keys` can make the shortcut of a
+  // candidate on the current page.
+  virtual bool IsShortcutPrefix(absl::string_view keys) const = 0;
 
   // Operation for the candidate list.
   virtual void SetCandidateListVisible(bool visible) = 0;

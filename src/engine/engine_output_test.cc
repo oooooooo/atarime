@@ -688,7 +688,8 @@ TEST(EngineOutputTest, FillCandidateWindowRange) {
 }
 
 TEST(EngineOutputTest, FillShortcuts) {
-  const std::string kDigits = "123456789";
+  constexpr absl::string_view kDigits[] = {"1", "2", "3", "4", "5",
+                                           "6", "7", "8", "9"};
 
   commands::CandidateWindow candidate_window_proto1;
   for (size_t i = 0; i < 10; ++i) {
@@ -698,9 +699,9 @@ TEST(EngineOutputTest, FillShortcuts) {
 
   output::FillShortcuts(kDigits, &candidate_window_proto1);
   EXPECT_EQ(candidate_window_proto1.candidate(0).annotation().shortcut(),
-            kDigits.substr(0, 1));
+            kDigits[0]);
   EXPECT_EQ(candidate_window_proto1.candidate(8).annotation().shortcut(),
-            kDigits.substr(8, 1));
+            kDigits[8]);
   EXPECT_FALSE(
       candidate_window_proto1.candidate(9).annotation().has_shortcut());
 
@@ -712,9 +713,9 @@ TEST(EngineOutputTest, FillShortcuts) {
 
   output::FillShortcuts(kDigits, &candidate_window_proto2);
   EXPECT_EQ(candidate_window_proto2.candidate(0).annotation().shortcut(),
-            kDigits.substr(0, 1));
+            kDigits[0]);
   EXPECT_EQ(candidate_window_proto2.candidate(2).annotation().shortcut(),
-            kDigits.substr(2, 1));
+            kDigits[2]);
 }
 
 TEST(EngineOutputTest, FillFooter) {

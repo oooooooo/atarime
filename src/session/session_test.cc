@@ -3078,43 +3078,120 @@ TEST_F(SessionTest, Shortcut) {
   }
 }
 
-TEST_F(SessionTest, SelectCandidateWithAsdfhjkl) {
-  engine_->ClearUserHistory();
-  engine_->Wait();
+class SelectCandidateWithAsdfhjklTest : public SessionTest {
+ protected:
+  void SetUp() override {
+    SessionTest::SetUp();
+    engine_->ClearUserHistory();
+    engine_->Wait();
 
-  config::Config config;
-  config.set_selection_shortcut(config::Config::SHORTCUT_ASDFHJKL);
-
-  Session session(*engine_);
-  session.SetConfig(config);
-  InitSessionToPrecomposition(&session);
-
-  commands::Command command;
-  InsertCharacterChars("aiueo", &session, &command);
-
-  command.Clear();
-  session.Convert(&command);
-
-  // Convert next
-  SendSpecialKey(commands::KeyEvent::SPACE, &session, &command);
-  ASSERT_TRUE(command.output().has_candidate_window());
-  const commands::CandidateWindow first_page =
-      command.output().candidate_window();
-  ASSERT_GT(first_page.size(), 8);
-
-  // Every candidate on a page has a key, so "g" being skipped must not leave
-  // the ninth one unreachable.
-  std::string keys;
-  for (const auto& candidate : first_page.candidate()) {
-    ASSERT_FALSE(candidate.annotation().shortcut().empty());
-    keys += candidate.annotation().shortcut();
+    config::Config config;
+    config.set_selection_shortcut(config::Config::SHORTCUT_ASDFHJKL);
+    session_ = std::make_unique<Session>(*engine_);
+    session_->SetConfig(config);
+    InitSessionToPrecomposition(session_.get());
   }
-  EXPECT_EQ(keys, "asdfhjkl");
 
-  EXPECT_TRUE(SendKey("h", &session, &command));
-  EXPECT_TRUE(command.output().consumed());
-  EXPECT_EQ(command.output().preedit().segment(0).value(),
-            first_page.candidate(4).value());
+  // Types `romaji`, converts it and returns the candidates that are shown.
+  commands::CandidateWindow ShowCandidates(absl::string_view romaji) {
+    InsertCharacterChars(romaji, session_.get(), &command_);
+    SendSpecialKey(commands::KeyEvent::SPACE, session_.get(), &command_);
+    SendSpecialKey(commands::KeyEvent::SPACE, session_.get(), &command_);
+    return command_.output().candidate_window();
+  }
+
+  void Type(absl::string_view keys) {
+    for (const char key : keys) {
+      EXPECT_TRUE(SendKey(std::string(1, key), session_.get(), &command_));
+      EXPECT_TRUE(command_.output().consumed());
+    }
+  }
+
+  std::string GetSelectedValue() const {
+    return command_.output().preedit().segment(0).value();
+  }
+
+  std::unique_ptr<Session> session_;
+  commands::Command command_;
+};
+
+TEST_F(SelectCandidateWithAsdfhjklTest, EveryCandidateOnPageHasKeys) {
+  const commands::CandidateWindow page = ShowCandidates("ka");
+  std::vector<std::string> keys;
+  for (const auto& candidate : page.candidate()) {
+    keys.push_back(candidate.annotation().shortcut());
+  }
+  EXPECT_THAT(keys, ::testing::ElementsAre("a", "s", "d", "f", "h", "j", "k",
+                                           "la", "ls", "ld", "lf", "lh", "lj",
+                                           "lk", "ll"));
+
+  for (const auto& candidate : page.candidate()) {
+    Type(candidate.annotation().shortcut());
+    EXPECT_EQ(GetSelectedValue(), candidate.value());
+  }
+}
+
+TEST_F(SelectCandidateWithAsdfhjklTest, WaitsForSecondKey) {
+  const commands::CandidateWindow page = ShowCandidates("ka");
+  Type("l");
+  EXPECT_EQ(GetSelectedValue(), page.candidate(1).value());
+  EXPECT_EQ(command_.output().candidate_window().candidate_size(),
+            page.candidate_size());
+
+  // Another operation cancels the first key.
+  SendSpecialKey(commands::KeyEvent::SPACE, session_.get(), &command_);
+  EXPECT_EQ(GetSelectedValue(), page.candidate(2).value());
+  Type("a");
+  EXPECT_EQ(GetSelectedValue(), page.candidate(0).value());
+}
+
+TEST_F(SelectCandidateWithAsdfhjklTest, MouseCancelsFirstKey) {
+  const commands::CandidateWindow page = ShowCandidates("ka");
+  Type("l");
+  SetSendCommandCommand(commands::SessionCommand::HIGHLIGHT_CANDIDATE,
+                        &command_);
+  command_.mutable_input()->mutable_command()->set_id(page.candidate(3).id());
+  EXPECT_TRUE(session_->SendCommand(&command_));
+  Type("s");
+  EXPECT_EQ(GetSelectedValue(), page.candidate(1).value());
+}
+
+TEST_F(SelectCandidateWithAsdfhjklTest, TypesTextWhenKeysHaveNoCandidate) {
+  // "e" cannot be the second key.
+  const commands::CandidateWindow page = ShowCandidates("ka");
+  Type("le");
+  EXPECT_EQ(command_.output().result().value(), page.candidate(1).value());
+  EXPECT_EQ(GetSelectedValue(), "え");
+}
+
+TEST_F(SelectCandidateWithAsdfhjklTest, IgnoresFirstKeyWithoutCandidate) {
+  const commands::CandidateWindow page = ShowCandidates("watashi");
+  ASSERT_EQ(page.candidate_size(), 12);
+  ASSERT_EQ(page.candidate(11).annotation().shortcut(), "lh");
+  Type("lj");
+  EXPECT_EQ(GetSelectedValue(), page.candidate(5).value());
+  Type("lla");
+  EXPECT_EQ(GetSelectedValue(), page.candidate(7).value());
+}
+
+TEST_F(SelectCandidateWithAsdfhjklTest, CommitCancelsFirstKey) {
+  ShowCandidates("ka");
+  Type("l");
+  SendSpecialKey(commands::KeyEvent::ENTER, session_.get(), &command_);
+  const commands::CandidateWindow page = ShowCandidates("ka");
+  Type("a");
+  EXPECT_EQ(GetSelectedValue(), page.candidate(0).value());
+}
+
+TEST_F(SelectCandidateWithAsdfhjklTest, TypesTextWhenPageIsShort) {
+  ShowCandidates("gakkouni");
+  SendSpecialKey(commands::KeyEvent::PAGE_DOWN, session_.get(), &command_);
+  // No candidate has the shortcuts that begin with "l".
+  ASSERT_LE(command_.output().candidate_window().candidate_size(), 7);
+  const std::string selected = GetSelectedValue();
+  Type("l");
+  EXPECT_THAT(command_.output().result().value(),
+              ::testing::StartsWith(selected));
 }
 
 TEST_F(SessionTest, ShortcutWithCapsLockIssue5655743) {

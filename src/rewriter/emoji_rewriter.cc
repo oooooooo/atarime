@@ -64,8 +64,8 @@ namespace {
 
 constexpr absl::string_view kEmoji = "絵文字";
 constexpr absl::string_view kEmojiKey = "えもじ";
-// Emojis are inserted after this number of words, which is the default page
-// size. Some words have so many emojis that they would hide the next words.
+// Emojis are inserted after this number of words. Some words have so many
+// emojis that they would hide the next words.
 constexpr size_t kNumWordsBeforeEmoji = 9;
 
 // List of <emoji value, emoji description>.

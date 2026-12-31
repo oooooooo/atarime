@@ -37,6 +37,7 @@
 #include <string>
 
 #include "absl/strings/string_view.h"
+#include "absl/types/span.h"
 #include "composer/composer.h"
 #include "converter/segments.h"
 #include "engine/candidate_list.h"
@@ -77,7 +78,7 @@ void FillUsages(const Segment& segment, const CandidateList& cand_list,
                 commands::CandidateWindow* candidate_window_proto);
 
 // Fill the access key of Candidates protobuf with the sequence of shortcuts.
-void FillShortcuts(absl::string_view shortcuts,
+void FillShortcuts(absl::Span<const absl::string_view> shortcuts,
                    commands::CandidateWindow* candidate_window_proto);
 
 // Fill the sub_label of footer_proto.  This function should be

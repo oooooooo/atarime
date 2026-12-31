@@ -41,6 +41,7 @@
 #include <vector>
 
 #include "absl/strings/string_view.h"
+#include "absl/types/span.h"
 #include "converter/candidate.h"
 #include "converter/converter_interface.h"
 #include "converter/segments.h"
@@ -225,7 +226,8 @@ class EngineConverter : public EngineConverterInterface {
   void CandidateMoveToPageIndex(size_t index) override;
   // Moves the focus to the candidate represented by the shortcut.  If
   // the shortcut is not bound with any candidate, false is returned.
-  bool CandidateMoveToShortcut(char shortcut) override;
+  bool CandidateMoveToShortcut(absl::string_view shortcut) override;
+  bool IsShortcutPrefix(absl::string_view keys) const override;
 
   // Operation for the candidate list.
   void SetCandidateListVisible(bool visible) override;
@@ -360,7 +362,10 @@ class EngineConverter : public EngineConverterInterface {
   void FillAllCandidateWords(commands::CandidateList* candidates) const;
   void FillIncognitoCandidateWords(commands::CandidateList* candidates) const;
 
-  // Keeps the page size within the number of the shortcut keys.
+  // Returns the shortcuts of the candidates on the current page.
+  absl::Span<const absl::string_view> GetVisibleShortcuts() const;
+
+  // Makes the page size match the number of the shortcuts.
   void UpdateCandidatePageSize();
 
   bool IsEmptySegment(const Segment& segment) const;

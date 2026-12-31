@@ -41,6 +41,7 @@
 
 #include "absl/log/check.h"
 #include "absl/log/log.h"
+#include "absl/strings/str_cat.h"
 #include "absl/strings/string_view.h"
 #include "absl/time/time.h"
 #include "base/clock.h"
@@ -283,6 +284,7 @@ bool Session::SendCommand(commands::Command* command) {
     return false;
   }
   TransformInput(command->mutable_input());
+  next_shortcut_prefix_.clear();
 
   const commands::SessionCommand& session_command = command->input().command();
   bool result = false;
@@ -511,6 +513,9 @@ bool Session::SendKey(commands::Command* command) {
   // To support indirect IME on/off by using KeyEvent::activated, use effective
   // state instead of directly using context_->state().
   HandleIndirectImeOnOff(command);
+
+  // Any key other than the next key of the shortcut cancels it.
+  shortcut_prefix_ = std::exchange(next_shortcut_prefix_, "");
 
   bool result = false;
   switch (context_->state()) {
@@ -1446,8 +1451,19 @@ bool Session::MaybeSelectCandidate(commands::Command* command) {
   // Check if the input character is in the shortcut.
   // TODO(komatsu): Support non ASCII characters such as Unicode and
   // special keys.
-  const char shortcut = static_cast<char>(normalized_keyevent.key_code());
-  return context_->mutable_converter()->CandidateMoveToShortcut(shortcut);
+  const std::string key(1, static_cast<char>(normalized_keyevent.key_code()));
+  // If no candidate has the shortcut that continues the previous key, this key
+  // begins another shortcut.
+  for (std::string shortcut : {absl::StrCat(shortcut_prefix_, key), key}) {
+    if (context_->mutable_converter()->CandidateMoveToShortcut(shortcut)) {
+      return true;
+    }
+    if (context_->converter().IsShortcutPrefix(shortcut)) {
+      next_shortcut_prefix_ = std::move(shortcut);
+      return true;
+    }
+  }
+  return false;
 }
 
 void Session::set_client_capability(commands::Capability capability) {

@@ -280,6 +280,11 @@ class Session {
   // Undo stack. *begin is the oldest, and *back is the newest.
   std::deque<std::unique_ptr<ImeContext>> undo_contexts_;
 
+  // The keys of a shortcut that were typed before the current key, and those
+  // for the next key. See MaybeSelectCandidate().
+  std::string shortcut_prefix_;
+  std::string next_shortcut_prefix_;
+
   std::unique_ptr<ImeContext> CreateContext(
       const EngineInterface& engine) const;
 

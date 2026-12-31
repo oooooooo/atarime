@@ -3124,7 +3124,7 @@ TEST_F(EngineConverterTest, CloneKeepsPageSizeOfSelectionShortcut) {
   ASSERT_TRUE(src.Convert(*composer_));
 
   std::unique_ptr<EngineConverter> dest(src.Clone());
-  EXPECT_EQ(GetCandidateList(*dest).page_size(), 8);
+  EXPECT_EQ(GetCandidateList(*dest).page_size(), 15);
 }
 
 // Suggest() in the suggestion state was not accepted.  (http://b/1948334)
@@ -4127,6 +4127,9 @@ TEST_F(EngineConverterTest, CandidatePageSize) {
   ASSERT_OK_AND_ASSIGN(std::unique_ptr<Engine> engine,
                        TestDataEngineFactory::Create());
   EngineConverter converter(engine->GetConverter(), request_, config_);
+  EXPECT_EQ(GetCandidateList(converter).page_size(), kPageSize);
+
+  converter.set_selection_shortcut(config::Config::SHORTCUT_ASDFHJKL);
   EXPECT_EQ(GetCandidateList(converter).page_size(), kPageSize);
 }
 
