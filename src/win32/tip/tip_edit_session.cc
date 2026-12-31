@@ -90,6 +90,10 @@ class AsyncLayoutChangeEditSessionImpl final
   // This function is called back by the TSF thread manager when an edit
   // request is granted.
   STDMETHODIMP DoEditSession(TfEditCookie read_cookie) override {
+    if (text_service_->GetThreadContext() == nullptr) {
+      // Granted after the deactivation.
+      return E_FAIL;
+    }
     // Ignore the returned code as TipUiHandler::UpdateUI will be called
     // anyway.
     text_service_->GetThreadContext()
@@ -137,6 +141,10 @@ class AsyncSetFocusEditSessionImpl final
   // This function is called back by the TSF thread manager when an edit
   // request is granted.
   STDMETHODIMP DoEditSession(TfEditCookie read_cookie) override {
+    if (text_service_->GetThreadContext() == nullptr) {
+      // Granted after the deactivation.
+      return E_FAIL;
+    }
     std::vector<InputScope> input_scopes;
     wil::com_ptr_nothrow<ITfRange> selection_range;
     TfActiveSelEnd active_sel_end = TF_AE_NONE;
@@ -472,6 +480,10 @@ class SyncEditSessionImpl final : public TipComImplements<ITfEditSession> {
   // This function is called back by the TSF thread manager when an edit
   // request is granted.
   STDMETHODIMP DoEditSession(TfEditCookie write_cookie) override {
+    if (text_service_->GetThreadContext() == nullptr) {
+      // Granted after the deactivation.
+      return E_FAIL;
+    }
     return TipEditSessionImpl::UpdateContext(
         text_service_.get(), context_.get(), write_cookie, output_);
   }

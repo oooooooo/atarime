@@ -61,6 +61,7 @@
 #include "win32/base/files_in_use.h"
 #include "win32/base/input_dll.h"
 #include "win32/base/omaha_util.h"
+#include "win32/base/tip_core.h"
 #include "win32/base/tsf_profile.h"
 #include "win32/base/tsf_registrar.h"
 #include "win32/base/uninstall_helper.h"
@@ -224,6 +225,18 @@ UINT __stdcall EnsureAllApplicationPackagesPermisssions(MSIHANDLE msi_handle) {
           mozc::WinSandbox::AppContainerVisibilityType::kProgramFiles)) {
     return ERROR_INSTALL_FAILURE;
   }
+  const std::wstring core_id = mozc::win32::GetInstalledTipCoreId();
+  if (!core_id.empty()) {
+    for (const wchar_t* prefix :
+         {mozc::win32::kTipCorePrefix32, mozc::win32::kTipCorePrefix64}) {
+      if (!mozc::WinSandbox::EnsureAllApplicationPackagesPermisssion(
+              GetMozcComponentPath(
+                  mozc::win32::WideToUtf8(prefix + core_id + L".dll")),
+              mozc::WinSandbox::AppContainerVisibilityType::kProgramFiles)) {
+        return ERROR_INSTALL_FAILURE;
+      }
+    }
+  }
   return ERROR_SUCCESS;
 }
 
@@ -285,7 +298,10 @@ UINT __stdcall HideCancelButton(MSIHANDLE msi_handle) {
 UINT __stdcall ShowNote(MSIHANDLE msi_handle) {
   DEBUG_BREAK_FOR_DEBUGGER();
   std::wstring note = FormatMessageByResourceId(IDS_NOTE_ALLOW_CHANGES);
-  if (!GetProperty(msi_handle, L"UPGRADING").empty()) {
+  // Applications switch to the new DLL by themselves if the installed version
+  // has a TIP core.
+  if (!GetProperty(msi_handle, L"UPGRADING").empty() &&
+      mozc::win32::GetInstalledTipCoreId().empty()) {
     note += FormatMessageByResourceId(IDS_NOTE_RESTART_APPS);
   }
   PMSIHANDLE record = MsiCreateRecord(0);

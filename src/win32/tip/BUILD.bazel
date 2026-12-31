@@ -115,6 +115,76 @@ mozc_win32_cc_prod_binary(
 )
 
 mozc_win32_cc_prod_binary(
+    name = "mozc_tip32_shim",
+    srcs = ["mozc_tip_shim_main.cc"],
+    executable_name_map = {
+        "Mozc": "mozc_tip32_shim_main.dll",
+    },
+    linkshared = True,
+    platform = "//:windows-x86_32",
+    static_crt = True,
+    tags = MOZC_TAGS.WIN_ONLY,
+    target_compatible_with = ["@platforms//os:windows"],
+    visibility = ["//win32/installer:__subpackages__"],  # Scheuklappen: keep
+    win_def_file = "mozc_tip.def",
+    deps = [
+        ":mozc_tip_resource",
+        ":tip_shim",
+        "//base/win32:com",
+        "//base/win32:com_implements",
+        "//win32/base:tip_core",
+        "//win32/base:tsf_profile",
+        "@com_microsoft_wil//:wil",
+    ],
+)
+
+mozc_win32_cc_prod_binary(
+    name = "mozc_tip64_shim",
+    srcs = ["mozc_tip_shim_main.cc"],
+    executable_name_map = {
+        "Mozc": "mozc_tip64_shim_main.dll",
+    },
+    linkshared = True,
+    platform = "//:windows-x86_64",
+    static_crt = True,
+    tags = MOZC_TAGS.WIN_ONLY,
+    target_compatible_with = ["@platforms//os:windows"],
+    visibility = ["//win32/installer:__subpackages__"],  # Scheuklappen: keep
+    win_def_file = "mozc_tip.def",
+    deps = [
+        ":mozc_tip_resource",
+        ":tip_shim",
+        "//base/win32:com",
+        "//base/win32:com_implements",
+        "//win32/base:tip_core",
+        "//win32/base:tsf_profile",
+        "@com_microsoft_wil//:wil",
+    ],
+)
+
+mozc_cc_test(
+    name = "mozc_tip_shim_main_test",
+    size = "small",
+    srcs = ["mozc_tip_shim_main_test.cc"],
+    data = [
+        ":mozc_tip64",
+        ":mozc_tip64_shim",
+    ],
+    tags = MOZC_TAGS.WIN_ONLY,
+    target_compatible_with = ["@platforms//os:windows"],
+    deps = [
+        "//base:const",
+        "//base/win32:com",
+        "//base/win32:com_implements",
+        "//testing:gunit_main",
+        "//testing:mozctest",
+        "//win32/base:tip_core",
+        "//win32/base:tsf_profile",
+        "@com_microsoft_wil//:wil",
+    ],
+)
+
+mozc_win32_cc_prod_binary(
     name = "mozc_tip64arm",
     srcs = ["mozc_tip_main.cc"],
     executable_name_map = {
@@ -175,6 +245,34 @@ mozc_cc_library(
     target_compatible_with = ["@platforms//os:windows"],
     deps = [
         "//base/win32:com_implements",
+    ],
+)
+
+mozc_cc_library(
+    name = "tip_shim",
+    srcs = ["tip_shim.cc"],
+    hdrs = ["tip_shim.h"],
+    tags = MOZC_TAGS.WIN_ONLY,
+    target_compatible_with = ["@platforms//os:windows"],
+    deps = [
+        "//base/win32:com",
+        "//base/win32:com_implements",
+        "@com_microsoft_wil//:wil",
+    ],
+)
+
+mozc_cc_test(
+    name = "tip_shim_test",
+    size = "small",
+    srcs = ["tip_shim_test.cc"],
+    tags = MOZC_TAGS.WIN_ONLY,
+    target_compatible_with = ["@platforms//os:windows"],
+    deps = [
+        ":tip_shim",
+        "//base/win32:com",
+        "//base/win32:com_implements",
+        "//testing:gunit_main",
+        "@com_microsoft_wil//:wil",
     ],
 )
 

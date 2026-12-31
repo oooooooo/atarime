@@ -68,6 +68,7 @@ mozc_win32_cc_prod_binary(
         "//win32/base:files_in_use",
         "//win32/base:input_dll",
         "//win32/base:omaha_util",
+        "//win32/base:tip_core",
         "//win32/base:tsf_profile",
         "//win32/base:tsf_registrar",
         "//win32/base:uninstall_helper",

@@ -31,6 +31,7 @@
 """Runs wix.exe to build the installer."""
 
 import argparse
+import hashlib
 import os
 import pathlib
 import subprocess
@@ -68,6 +69,20 @@ def exec_command(args: list[str], cwd: str) -> None:
     if stderr:
       msgs += ['-----stderr-----', stderr]
     raise ChildProcessError('\n'.join(msgs))
+
+
+def get_tip_core_id(paths: list[pathlib.Path]) -> str:
+  """Returns the ID that tells whether the TIP DLLs have changed.
+
+  IsTipCoreId() in win32/base/tip_core.cc has to accept it.
+
+  Args:
+    paths: The TIP DLLs.
+  """
+  digest = hashlib.sha256()
+  for path in paths:
+    digest.update(path.read_bytes())
+  return digest.hexdigest()[:12]
 
 
 def run_wix4(args) -> None:
@@ -164,6 +179,14 @@ def run_wix4(args) -> None:
       '-out', args.output,
       '-src', args.wxs_path,
   ]
+  if args.mozc_tip32_shim and args.mozc_tip64_shim:
+    mozc_tip32_shim = pathlib.Path(args.mozc_tip32_shim).resolve()
+    mozc_tip64_shim = pathlib.Path(args.mozc_tip64_shim).resolve()
+    commands += [
+        '-define', f'MozcTIP32ShimPath={mozc_tip32_shim}',
+        '-define', f'MozcTIP64ShimPath={mozc_tip64_shim}',
+        '-define', f'TipCoreId={get_tip_core_id([mozc_tip32, mozc_tip64])}',
+    ]
   if args.mozc_tip64arm and args.mozc_tip64x:
     mozc_tip64arm = pathlib.Path(args.mozc_tip64arm).resolve()
     mozc_tip64x = pathlib.Path(args.mozc_tip64x).resolve()
@@ -187,6 +210,8 @@ def main():
   parser.add_argument('--mozc_cache_service', type=str)
   parser.add_argument('--mozc_tip32', type=str)
   parser.add_argument('--mozc_tip64', type=str)
+  parser.add_argument('--mozc_tip32_shim', type=str)
+  parser.add_argument('--mozc_tip64_shim', type=str)
   parser.add_argument('--mozc_tip64arm', type=str)
   parser.add_argument('--mozc_tip64x', type=str)
   parser.add_argument('--custom_action', type=str)

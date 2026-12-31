@@ -360,6 +360,10 @@ class UpdateUiEditSessionImpl final : public TipComImplements<ITfEditSession> {
   // This function is called back by the TSF thread manager when an edit
   // request is granted.
   STDMETHODIMP DoEditSession(TfEditCookie edit_cookie) override {
+    if (text_service_->GetThreadContext() == nullptr) {
+      // Granted after the deactivation.
+      return E_FAIL;
+    }
     TipUiHandler::Update(text_service_.get(), context_.get(), edit_cookie);
     return S_OK;
   }
@@ -537,7 +541,7 @@ class TipTextServiceImpl
     result = InitTaskWindow();
     if (FAILED(result)) {
       LOG(ERROR) << "InitTaskWindow failed: " << result;
-      return Deactivate();
+      return CancelActivation(result);
     }
 
     // Do nothing even when we fail to initialize the renderer callback
@@ -549,61 +553,61 @@ class TipTextServiceImpl
     result = InitThreadManagerEventSink();
     if (FAILED(result)) {
       LOG(ERROR) << "InitThreadManagerEventSink failed: " << result;
-      return Deactivate();
+      return CancelActivation(result);
     }
 
     // Start advising function provider events to this object.
     result = InitFunctionProvider();
     if (FAILED(result)) {
       LOG(ERROR) << "InitFunctionProvider failed: " << result;
-      return Deactivate();
+      return CancelActivation(result);
     }
 
     category_ = GetCategoryMgr();
     if (!category_) {
       LOG(ERROR) << "GetCategoryMgr failed";
-      return Deactivate();
+      return CancelActivation(E_FAIL);
     }
 
     result = InitLanguageBar();
     if (FAILED(result)) {
       LOG(ERROR) << "InitLanguageBar failed: " << result;
-      return result;
+      return CancelActivation(result);
     }
 
     // Start advising the keyboard events (ITfKeyEvent) to this object.
     result = InitKeyEventSink();
     if (FAILED(result)) {
       LOG(ERROR) << "InitKeyEventSink failed: " << result;
-      return result;
+      return CancelActivation(result);
     }
 
     // Start advising ITfCompartmentEventSink to this object.
     result = InitCompartmentEventSink();
     if (FAILED(result)) {
       LOG(ERROR) << "InitCompartmentEventSink failed: " << result;
-      return Deactivate();
+      return CancelActivation(result);
     }
 
     // Register the hot-keys used by this object to Windows.
     result = InitPreservedKey();
     if (FAILED(result)) {
       LOG(ERROR) << "InitPreservedKey failed: " << result;
-      return Deactivate();
+      return CancelActivation(result);
     }
 
     // Start advising ITfThreadFocusSink to this object.
     result = InitThreadFocusSink();
     if (FAILED(result)) {
       LOG(ERROR) << "InitThreadFocusSink failed: " << result;
-      return Deactivate();
+      return CancelActivation(result);
     }
 
     // Initialize text attributes used by this object.
     result = InitDisplayAttributes();
     if (FAILED(result)) {
       LOG(ERROR) << "InitDisplayAttributes failed: " << result;
-      return Deactivate();
+      return CancelActivation(result);
     }
 
     // Write a registry value for usage tracking by Omaha.
@@ -626,7 +630,7 @@ class TipTextServiceImpl
       wil::com_ptr_nothrow<ITfDocumentMgr> document_mgr;
       result = thread_mgr_->GetFocus(&document_mgr);
       if (FAILED(result)) {
-        return Deactivate();
+        return CancelActivation(result);
       }
       if (document_mgr != nullptr) {
         wil::com_ptr_nothrow<ITfContext> context;
@@ -640,7 +644,7 @@ class TipTextServiceImpl
 
       result = OnDocumentMgrChanged(document_mgr.get());
       if (FAILED(result)) {
-        return Deactivate();
+        return CancelActivation(result);
       }
     }
 
@@ -988,6 +992,12 @@ class TipTextServiceImpl
 
  private:
   // Following functions are private utilities.
+  // Cleans up after a failure in ActivateEx() and returns the failure, so that
+  // the caller can use another text service. See tip_shim.h.
+  HRESULT CancelActivation(HRESULT result) {
+    Deactivate();
+    return result;
+  }
   static void StorePointerForCurrentThread(TipTextServiceImpl* impl) {
     if (g_module_unloaded) {
       return;

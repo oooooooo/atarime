@@ -70,6 +70,12 @@ _WXS_FILE = ":installer_oss_64bit.wxs" if BRANDING == "Mozc" else ":installer_64
 
 _MSI_FILE = "Atarime64.msi" if BRANDING == "Mozc" else "GoogleJapaneseInput64.msi"
 
+# The DLLs that let running applications use the updated IME.
+_SHIM_DLLS = [
+    "//win32/tip:mozc_tip32_shim",
+    "//win32/tip:mozc_tip64_shim",
+] if BRANDING == "Mozc" else []
+
 selects.config_setting_group(
     name = "build_arm64_binaries",
     match_any = [
@@ -95,7 +101,7 @@ genrule(
         "//data/installer:credits_en.html",
         "@qt_win//:bin/Qt6Core.dll",
         "@wix//:wix.exe",
-    ] + select({
+    ] + _SHIM_DLLS + select({
         ":build_arm64_binaries": [
             "//win32/tip:mozc_tip64arm",
             "//win32/tip:mozc_tip64x",
@@ -122,6 +128,9 @@ genrule(
         "--wix_path=$(location @wix//:wix.exe)",
         "--branding=" + BRANDING,
         "--vs_install_dir=\"$$BAZEL_VC\"",
+    ] + [
+        "--%s=$(location %s)" % (label.split(":")[1], label)
+        for label in _SHIM_DLLS
     ]) + select({
         ":build_arm64_binaries": " " + " ".join([
             "--mozc_tip64arm=$(location //win32/tip:mozc_tip64arm)",

@@ -380,6 +380,10 @@ class UpdateUiEditSessionImpl final : public TipComImplements<ITfEditSession> {
   // This function is called back by the TSF thread manager when an edit
   // request is granted.
   STDMETHODIMP DoEditSession(TfEditCookie edit_cookie) override {
+    if (text_service_->GetThreadContext() == nullptr) {
+      // Granted after the deactivation.
+      return E_FAIL;
+    }
     RendererCommand command;
     bool no_layout = false;
     UpdateCommand(text_service_.get(), context_.get(), edit_cookie, &command,
