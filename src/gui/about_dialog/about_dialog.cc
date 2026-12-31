@@ -30,7 +30,6 @@
 #include "gui/about_dialog/about_dialog.h"
 
 #include <QtGui>
-#include <algorithm>
 #include <memory>
 #include <string>
 
@@ -135,13 +134,18 @@ AboutDialog::AboutDialog(QWidget *parent)
 
 void AboutDialog::paintEvent(QPaintEvent *event) {
   // draw product logo
+  constexpr int kLogoSize = 112;
+  // Do not let QPainter scale the image, because the edges become jagged.
+  const qreal ratio = devicePixelRatioF();
+  const int physical_size = qRound(kLogoSize * ratio);
+  QImage logo =
+      product_image_->scaled(physical_size, physical_size, Qt::KeepAspectRatio,
+                             Qt::SmoothTransformation);
+  logo.setDevicePixelRatio(ratio);
   QPainter painter(this);
-  const QRect image_rect = product_image_->rect();
-  // allow clipping on right / bottom borders
-  const QRect draw_rect(std::max(5, width() - image_rect.width() - 15),
-                        std::max(0, color_frame->y() - image_rect.height()),
-                        image_rect.width(), image_rect.height());
-  painter.drawImage(draw_rect, *product_image_);
+  painter.drawImage(QPoint(width() - kLogoSize - 15,
+                           (color_frame->y() - kLogoSize) / 2),
+                    logo);
 }
 
 void AboutDialog::SetLinkCallback(LinkCallbackInterface *callback) {
