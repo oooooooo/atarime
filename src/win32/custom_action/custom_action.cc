@@ -282,6 +282,25 @@ UINT __stdcall HideCancelButton(MSIHANDLE msi_handle) {
   return ERROR_SUCCESS;
 }
 
+UINT __stdcall ShowNote(MSIHANDLE msi_handle) {
+  DEBUG_BREAK_FOR_DEBUGGER();
+  std::wstring note = FormatMessageByResourceId(IDS_NOTE_ALLOW_CHANGES);
+  if (!GetProperty(msi_handle, L"UPGRADING").empty()) {
+    note += FormatMessageByResourceId(IDS_NOTE_RESTART_APPS);
+  }
+  PMSIHANDLE record = MsiCreateRecord(0);
+  if (!record ||
+      MsiRecordSetString(record, 0, note.c_str()) != ERROR_SUCCESS) {
+    return ERROR_INSTALL_FAILURE;
+  }
+  const int button = MsiProcessMessage(
+      msi_handle,
+      static_cast<INSTALLMESSAGE>(INSTALLMESSAGE_USER | MB_OKCANCEL |
+                                  MB_ICONINFORMATION),
+      record);
+  return button == IDCANCEL ? ERROR_INSTALL_USEREXIT : ERROR_SUCCESS;
+}
+
 UINT __stdcall InitialInstallation(MSIHANDLE msi_handle) {
   DEBUG_BREAK_FOR_DEBUGGER();
 

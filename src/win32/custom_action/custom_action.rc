@@ -70,6 +70,8 @@ BEGIN
   IDS_FORMAT_FUNCTION_AND_LINE  "%1!s! (%2!u!) でエラーが発生したため、インストールを中止しました。"
 #elif defined(MOZC_BUILD)
   IDS_FORMAT_VERSION_INFO       "Atarime インストーラー (バージョン %1!s!)"
+  IDS_NOTE_ALLOW_CHANGES        "・デバイスへの変更の許可を求められたら、「はい」を選んでください。"
+  IDS_NOTE_RESTART_APPS         "\n・更新後、開いているアプリ（例：Chrome、Slack）を再起動してください。"
   IDS_UNEXPECTED_ERROR          "未知のエラーが発生しました。"
   IDS_FORMAT_FUNCTION_AND_LINE  "%1!s! (%2!u!) でエラーが発生したため、インストールを中止しました。"
 #endif
@@ -83,6 +85,8 @@ BEGIN
   IDS_FORMAT_FUNCTION_AND_LINE  "The installation was stopped because of an error at %1!s! (%2!u!)"
 #elif defined(MOZC_BUILD)
   IDS_FORMAT_VERSION_INFO       "Atarime Installer (Ver. %1!s!)"
+  IDS_NOTE_ALLOW_CHANGES        "- Select ""Yes"" when Windows asks to allow changes to your device."
+  IDS_NOTE_RESTART_APPS         "\n- After the update, restart the running apps (e.g. Chrome, Slack)."
   IDS_UNEXPECTED_ERROR          "An unknown error occurred."
   IDS_FORMAT_FUNCTION_AND_LINE  "The installation was stopped because of an error at %1!s! (%2!u!)"
 #endif

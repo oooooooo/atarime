@@ -34,6 +34,8 @@
 #define IDS_FORMAT_VERSION_INFO 103
 #define IDS_UNEXPECTED_ERROR 104
 #define IDS_FORMAT_FUNCTION_AND_LINE 106
+#define IDS_NOTE_ALLOW_CHANGES 107
+#define IDS_NOTE_RESTART_APPS 108
 
 // Next default values for new objects
 //

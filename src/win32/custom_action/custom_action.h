@@ -66,6 +66,10 @@ UINT __stdcall RestoreUserIMEEnvironment(MSIHANDLE msi_handle);
 // Hides the cancel button on a progress dialog shown by the installer.
 UINT __stdcall HideCancelButton(MSIHANDLE msi_handle);
 
+// Tells what the user has to do during and after the installation. The user can
+// cancel the installation there.
+UINT __stdcall ShowNote(MSIHANDLE msi_handle);
+
 // Check the installation condition and write the result code to the registry
 // for Omaha if any error occurs.
 UINT __stdcall InitialInstallation(MSIHANDLE msi_handle);
