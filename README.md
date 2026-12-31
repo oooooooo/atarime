@@ -1,84 +1,87 @@
 # Atarime
 
-Atarime is a Japanese Input Method Editor (IME) for 64-bit Windows. It is a fork
-of [Mozc](https://github.com/google/mozc), and differs from it as follows.
+Atarime は、64 ビット版 Windows 用の日本語入力ソフト（IME）です。
+[Mozc](https://github.com/google/mozc) から派生したもので、次の点が Mozc と違います。
 
-Selecting candidates:
+候補の選択：
 
-* Candidates are selected from the home row: `a s d f h j k` select the first
-  seven, and `la ls ld lf lh lj lk ll` select the next eight.
-* 15 candidates are shown at a time, instead of 9.
-* Emojis come after the first nine words, so that they do not hide words.
+* ホームポジションのキーで候補を選べます。`a s d f h j k` で 1〜7 件目、
+  `la ls ld lf lh lj lk ll` で 8〜15 件目を選びます。
+* 候補を一度に 15 件表示します（Mozc は 9 件）。
+* 絵文字は、語が 9 件並んだあとに出ます。語が絵文字に隠れません。
 
-Typing:
+入力：
 
-* One mistyped romaji key is corrected when converting. For example, `arigtaou`
-  becomes ありがとう. Pressing Space again shows the conversion of
-  the keys as typed.
-* Space inserts a half-width space by default. Shift+Space inserts a full-width
-  one.
+* ローマ字の打ち間違いを、変換のときに 1 か所だけ補正します。
+  たとえば `arigtaou` は「ありがとう」になります。
+  もう一度 Space を押すと、打ったとおりの変換になります。
+* Space で入る空白は、既定で半角です。Shift+Space で全角になります。
 
-Turning the IME on and off:
+IME のオンとオフ：
 
-* Ctrl+Space switches it in the MS-IME keymap.
-* Ctrl+Right Win turns it on, and Ctrl+Left Win turns it off.
-* It is turned off automatically in the address bar of Chrome and in the
-  applications listed in the settings. Windows Terminal is listed by default.
+* キー設定が MS-IME のとき、Ctrl+Space で切り替わります。
+* Ctrl+右 Win でオン、Ctrl+左 Win でオフになります。
+* Chrome のアドレスバーと、設定で登録したアプリでは、自動でオフになります。
+  Windows Terminal は最初から登録されています。
 
-Updating:
+更新：
 
-* Windows does not have to be restarted.
-* Running applications switch to the new version when they get the focus.
-  Only those that were started before the first version with this feature was
-  installed have to be restarted once.
-* The menu of the tray icon and the About dialog show when the IME was built.
+* Windows の再起動は要りません。
+* 起動中のアプリは、前面に出したときに新しい版へ切り替わります。
+  この機能がある版を初めて入れたときだけ、
+  それより前に起動したアプリを 1 回再起動してください。
+* トレイアイコンのメニューと「Atarime について」の画面に、ビルドした日時が出ます。
 
-The names of folders, files and identifiers are still those of Mozc, so that its
-updates can be merged easily.
+Mozc の更新を取り込みやすくするため、フォルダ・ファイル・識別子の名前は Mozc のままです。
 
-Atarime is not a Google product. Report problems to the
-[issues of Atarime](https://github.com/oooooooo/atarime/issues), not to Mozc.
+Atarime は Google の製品ではありません。問題は Mozc ではなく、
+[Atarime の Issues](https://github.com/oooooooo/atarime/issues) に報告してください。
 
-## Install
+## インストール
 
-Windows 10 version 1809 or later and administrator rights are required.
+Windows 10 バージョン 1809 以降と、管理者の権限が必要です。
 
-1. Get `Atarime64.msi` from
-   [Releases](https://github.com/oooooooo/atarime/releases), or
-   [build it](#build) if there is no release yet.
-2. Open it, and allow the changes when Windows asks.
+1. [Releases](https://github.com/oooooooo/atarime/releases) から
+   `Atarime64.msi` をダウンロードします。
+   まだない場合は、[ビルド](#ビルド)してください。
+2. `Atarime64.msi` を開き、Windows が変更の許可を求めたら許可します。
 
-## Build
+## ビルド
 
-Follow [How to build Mozc in Windows](docs/build_mozc_in_windows.md), but clone
-`https://github.com/oooooooo/atarime.git` instead of the repository of Mozc. The
-result is `src/bazel-bin/win32/installer/Atarime64.msi`.
+[Mozc を Windows でビルドする手順](docs/build_mozc_in_windows.md)（英語）に従います。
+ただし、Mozc のリポジトリの代わりに
+`https://github.com/oooooooo/atarime.git` を clone してください。
+`src/bazel-bin/win32/installer/Atarime64.msi` ができます。
 
-Only the x64 build for Windows is built and tested by the
-[workflow](.github/workflows/windows.yaml) of this repository.
+このリポジトリの[ワークフロー](.github/workflows/windows.yaml)がビルドとテストをするのは、
+Windows の x64 版だけです。
 
-## License
+## ライセンス
 
 Copyright 2010-2026 Google LLC
 
-All Mozc code written by Google is released under
-[The BSD 3-Clause License](http://opensource.org/licenses/BSD-3-Clause).
-For third party code under the `src/third_party` directory, which is downloaded
-for the build, see each sub directory to find the copyright notice.  Note also that
-outside `src/third_party` following directories contain
-third party code.
+Google が書いた Mozc のコードは、すべて
+[BSD 3-Clause License](http://opensource.org/licenses/BSD-3-Clause)
+で公開されています。
+
+`src/third_party` には、ビルドのときに第三者のコードがダウンロードされます。
+その著作権表示は、それぞれのフォルダを見てください。
+`src/third_party` のほかに、次のフォルダにも第三者のコードがあります。
 
 ### [src/data/dictionary_oss/](src/data/dictionary_oss)
 
-Mixed.
-See [src/data/dictionary_oss/README.txt](src/data/dictionary_oss/README.txt)
+複数のライセンスが混ざっています。
+[src/data/dictionary_oss/README.txt](src/data/dictionary_oss/README.txt)
+を見てください。
 
 ### [src/data/test/dictionary/](src/data/test/dictionary)
 
-The same as [src/data/dictionary_oss/](src/data/dictionary_oss).
-See [src/data/dictionary_oss/README.txt](src/data/dictionary_oss/README.txt)
+[src/data/dictionary_oss/](src/data/dictionary_oss) と同じです。
+[src/data/dictionary_oss/README.txt](src/data/dictionary_oss/README.txt)
+を見てください。
 
 ### [src/data/test/stress_test/](src/data/test/stress_test)
 
-Public Domain.  See the comment in
+パブリックドメインです。
 [src/data/test/stress_test/sentences.txt](src/data/test/stress_test/sentences.txt)
+のコメントを見てください。
