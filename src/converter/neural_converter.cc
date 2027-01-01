@@ -68,10 +68,13 @@ constexpr absl::string_view kModelFile = "zenz-v3.1-small.gguf";
 #ifdef _WIN32
 constexpr absl::string_view kGgmlFile = "ggml.dll";
 constexpr absl::string_view kLlamaFile = "llama.dll";
-#else   // _WIN32
+#elif defined(__APPLE__)
+constexpr absl::string_view kGgmlFile = "libggml.1.dylib";
+constexpr absl::string_view kLlamaFile = "libllama.1.dylib";
+#else   // _WIN32, __APPLE__
 constexpr absl::string_view kGgmlFile = "libggml.so.1";
 constexpr absl::string_view kLlamaFile = "libllama.so";
-#endif  // _WIN32
+#endif  // _WIN32, __APPLE__
 
 // Tags of the prompt, from
 // https://github.com/azooKey/AzooKeyKanaKanjiConverter/blob/main/Docs/zenzai.md

@@ -403,6 +403,14 @@ http_archive(
 )
 
 http_archive(
+    name = "llama_cpp_macos",
+    build_file_content = "exports_files(glob([\"*\"]))",
+    sha256 = "615d610946ca893197d29d6fe4fced29db4a65aafc06c6883617902cdf8b066c",
+    strip_prefix = "llama-b13368",
+    url = "https://github.com/ggml-org/llama.cpp/releases/download/b13368/llama-b13368-bin-macos-arm64.tar.gz",
+)
+
+http_archive(
     name = "llama_cpp_win",
     build_file_content = "exports_files(glob([\"*\"]))",
     sha256 = "6ddc1b22f4d41c191097cb1474e6ccc64d76f006c2b178cb04c61e64cddc103f",
