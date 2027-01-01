@@ -46,6 +46,7 @@
 #include "request/options.h"
 #include "testing/gmock.h"
 #include "testing/gunit.h"
+#include "testing/mozctest.h"
 
 namespace mozc {
 namespace {
@@ -58,7 +59,7 @@ using ::testing::Optional;
 using ::testing::Return;
 using ::testing::StrEq;
 
-class TypingCorrectorTest : public ::testing::Test {
+class TypingCorrectorTest : public testing::TestWithTempUserProfile {
  protected:
   void SetUp() override {
     absl::StatusOr<std::unique_ptr<engine::Modules>> modules =
