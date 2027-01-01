@@ -36,6 +36,7 @@
 
 #include <cstdint>
 #include <memory>
+#include <optional>
 #include <string>
 
 // For mozc::commands::CompositionMode
@@ -87,6 +88,11 @@
   /** |lastKeyDownTime_| and |lastKeyCode_| are used to handle double tapping. */
   NSTimeInterval lastKeyDownTime_;
   uint16_t lastKeyCode_;
+
+  /** |pressedCommandKey_| is the key code of the Command key that is pressed alone.
+   * |pressCountAtCommandKey_| is the result of CountKeyAndMousePresses() at that time. */
+  std::optional<uint16_t> pressedCommandKey_;
+  uint32_t pressCountAtCommandKey_;
 
   /** |mozcRenderer_| controls the candidate windows. */
   std::unique_ptr<mozc::renderer::RendererInterface> mozcRenderer_;
