@@ -90,9 +90,9 @@
   uint16_t lastKeyCode_;
 
   /** |pressedCommandKey_| is the key code of the Command key that is pressed alone.
-   * |pressCountAtCommandKey_| is the result of CountKeyAndMousePresses() at that time. */
+   * |eventCountAtCommandKey_| is the result of CountKeyAndMouseEvents() at that time. */
   std::optional<uint16_t> pressedCommandKey_;
-  uint32_t pressCountAtCommandKey_;
+  uint32_t eventCountAtCommandKey_;
 
   /** |mozcRenderer_| controls the candidate windows. */
   std::unique_ptr<mozc::renderer::RendererInterface> mozcRenderer_;

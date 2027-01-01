@@ -86,12 +86,12 @@ RendererReceiver *gRendererReceiver = nil;
 //  DoubleClickInterval can be get from NSEvent (MacOSX ver >= 10.6)
 constexpr NSTimeInterval kDoubleTapInterval = 0.5;
 
-// Counts the presses in all applications. The input method does not receive every shortcut such as
-// Command+C, because the application may handle it first.
-uint32_t CountKeyAndMousePresses() {
+// Counts the presses and the scrolls in all applications. The input method does not receive every
+// shortcut such as Command+C, because the application may handle it first.
+uint32_t CountKeyAndMouseEvents() {
   uint32_t count = 0;
-  for (const CGEventType type :
-       {kCGEventKeyDown, kCGEventLeftMouseDown, kCGEventRightMouseDown, kCGEventOtherMouseDown}) {
+  for (const CGEventType type : {kCGEventKeyDown, kCGEventLeftMouseDown, kCGEventRightMouseDown,
+                                 kCGEventOtherMouseDown, kCGEventScrollWheel}) {
     count += CGEventSourceCounterForEventType(kCGEventSourceStateCombinedSessionState, type);
   }
   return count;
@@ -867,13 +867,13 @@ bool CanSurroundingText(absl::string_view bundle_id) {
   if (modifiers == NSEventModifierFlagCommand) {
     if (!IsJapaneseKeyboard()) {
       pressedCommandKey_ = keyCode;
-      pressCountAtCommandKey_ = CountKeyAndMousePresses();
+      eventCountAtCommandKey_ = CountKeyAndMouseEvents();
     }
     return;
   }
 
   if (modifiers == 0 && pressedKey == keyCode &&
-      pressCountAtCommandKey_ == CountKeyAndMousePresses()) {
+      eventCountAtCommandKey_ == CountKeyAndMouseEvents()) {
     [self switchMode:(keyCode == kVK_Command ? mozc::commands::DIRECT : mozc::commands::HIRAGANA)
               client:sender];
     [self switchDisplayMode];
