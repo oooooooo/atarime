@@ -1125,6 +1125,7 @@ mozc_cc_test(
         "//prediction:user_history_storage",
         "//request:options",
         "//testing:gunit_main",
+        "//testing:mozctest",
         "@com_google_absl//absl/log:check",
         "@com_google_absl//absl/status:statusor",
         "@com_google_absl//absl/strings",
