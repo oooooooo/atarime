@@ -51,73 +51,7 @@ IME のオンとオフ：
 
 ## インストール
 
-### Windows
-
-Windows 10 バージョン 1809 以降と、管理者の権限が必要です。
-
-1. [Releases](https://github.com/oooooooo/atarime/releases) から
-   `Atarime64.msi` をダウンロードします。
-   まだない場合は、[ビルド](#ビルド)してください。
-2. `Atarime64.msi` を開き、Windows が変更の許可を求めたら許可します。
-
-### Mac
-
-Apple シリコンの Mac と、macOS 12 以降が必要です。
-Mozc とは別のアプリとしてインストールされます。
-
-1. [Releases](https://github.com/oooooooo/atarime/releases) から
-   `Atarime_arm64.pkg` をダウンロードして開きます。
-2. Apple の公証を受けていないので、macOS が開くのを止めたら、
-   [Apple の手順](https://support.apple.com/ja-jp/102445)に従って開きます。
-3. インストールが終わったら、ログアウトしてログインし直します。
-
-## ビルド
-
-[Mozc を Windows でビルドする手順](docs/build_mozc_in_windows.md)（英語）に従います。
-ただし、Mozc のリポジトリの代わりに
-`https://github.com/oooooooo/atarime.git` を clone してください。
-`src/bazel-bin/win32/installer/Atarime64.msi` ができます。
-
-このリポジトリのワークフローがビルドとテストをするのは、
-[Windows の x64 版](.github/workflows/windows.yaml)と、
-[Mac の Apple シリコン版](.github/workflows/macos.yaml)だけです。
-
-## C++ の検査
-
-Linux（WSL を含む）で、リポジトリのルートから実行します。
-[uv](https://docs.astral.sh/uv/) と
-[Bazelisk](https://github.com/bazelbuild/bazelisk) が必要です。
-
-```sh
-git remote add upstream https://github.com/google/mozc.git  # 初回だけ
-git fetch upstream  # 初回と、Mozc の更新を取り込む前
-uv run src/build_tools/check_cpp.py
-```
-
-Mozc から変えた行だけを、コミットしていない変更も含めて検査します。
-新しいファイルは `git add` すると対象になります。ファイルは書き換えません。
-
-* clang-format：書式の違いを表示します。
-* clang-tidy：バグになりやすい書き方を表示します。
-  Linux でコンパイルできない `src/win32` と `src/gui` は対象外です。
-
-ASan と UBSan は、テストの実行中にメモリの誤りと未定義の動作を見つけます。
-Linux で、`src` から、調べるテストを指定して実行します。
-メモリを多く使うので、`--jobs` で同時に動く数を抑えます。
-
-```sh
-bazelisk test --config=sanitizer --jobs=3 //session:session_test
-```
-
-## GitHub での検査
-
-push すると、次の検査が動きます。
-
-* [Lint](.github/workflows/lint.yaml)：
-  * actionlint と zizmor：ワークフローの書き間違いと脆弱性
-  * betterleaks：Mozc より後のコミットに入った、パスワードやトークン
-* [CodeQL](.github/workflows/codeql.yaml)：コードの脆弱性。
-  `main` への push だけで動き、リポジトリが非公開の間は動きません。
+[Releases](https://github.com/oooooooo/atarime/releases) からダウンロードして開きます。
 
 ## ライセンス
 
