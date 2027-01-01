@@ -79,12 +79,13 @@ using ::mozc::config::Config;
 // Returns the keys to type to select each candidate on a page.
 absl::Span<const absl::string_view> GetCandidateShortcuts(
     config::Config::SelectionShortcut selection_shortcut) {
-  static constexpr absl::string_view kShortcut123456789[] = {
-      "1", "2", "3", "4", "5", "6", "7", "8", "9"};
-  static constexpr absl::string_view kShortcutASDFGHJKL[] = {
-      "a", "s", "d", "f", "g", "h", "j", "k", "l"};
   // "l" is only the first of two keys, so that more candidates can be selected
   // without leaving the home row.
+  static constexpr absl::string_view kShortcut123456789[] = {
+      "1",  "2",  "3",  "4",  "5",  "6",  "7",  "8", "9",
+      "la", "ls", "ld", "lf", "lh", "lj", "lk", "ll"};
+  static constexpr absl::string_view kShortcutASDFGHJKL[] = {
+      "a", "s", "d", "f", "g", "h", "j", "k", "l"};
   static constexpr absl::string_view kShortcutASDFHJKL[] = {
       "a",  "s",  "d",  "f",  "h",  "j",  "k", "la",
       "ls", "ld", "lf", "lh", "lj", "lk", "ll"};

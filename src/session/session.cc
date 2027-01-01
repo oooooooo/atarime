@@ -287,7 +287,7 @@ bool Session::SendCommand(commands::Command* command) {
     return false;
   }
   TransformInput(command->mutable_input());
-  next_shortcut_prefix_.clear();
+  next_shortcut_prefix_.Clear();
 
   const commands::SessionCommand& session_command = command->input().command();
   bool result = false;
@@ -518,7 +518,8 @@ bool Session::SendKey(commands::Command* command) {
   HandleIndirectImeOnOff(command);
 
   // Any key other than the next key of the shortcut cancels it.
-  shortcut_prefix_ = std::exchange(next_shortcut_prefix_, "");
+  shortcut_prefix_ =
+      std::exchange(next_shortcut_prefix_, commands::KeyEvent());
 
   bool result = false;
   switch (context_->state()) {
@@ -1448,22 +1449,27 @@ bool Session::MaybeSelectCandidate(commands::Command* command) {
   // Note that SHORTCUT_ASDFGHJKL should be handled even when the CapsLock is
   // enabled. This is why we need to normalize the key event here.
   // See b/5655743.
-  commands::KeyEvent normalized_keyevent;
-  KeyEventUtil::NormalizeModifiers(command->input().key(),
-                                   &normalized_keyevent);
-
+  //
   // Check if the input character is in the shortcut.
   // TODO(komatsu): Support non ASCII characters such as Unicode and
   // special keys.
-  const std::string key(1, static_cast<char>(normalized_keyevent.key_code()));
+  const auto to_shortcut = [](const commands::KeyEvent& key_event) {
+    commands::KeyEvent normalized_keyevent;
+    KeyEventUtil::NormalizeModifiers(key_event, &normalized_keyevent);
+    return std::string(1, static_cast<char>(normalized_keyevent.key_code()));
+  };
+  const std::string key = to_shortcut(command->input().key());
+  const std::string prefix = shortcut_prefix_.has_key_code()
+                                 ? to_shortcut(shortcut_prefix_)
+                                 : "";
   // If no candidate has the shortcut that continues the previous key, this key
   // begins another shortcut.
-  for (std::string shortcut : {absl::StrCat(shortcut_prefix_, key), key}) {
+  for (const std::string& shortcut : {absl::StrCat(prefix, key), key}) {
     if (context_->mutable_converter()->CandidateMoveToShortcut(shortcut)) {
       return true;
     }
     if (context_->converter().IsShortcutPrefix(shortcut)) {
-      next_shortcut_prefix_ = std::move(shortcut);
+      next_shortcut_prefix_ = command->input().key();
       return true;
     }
   }
@@ -1587,6 +1593,10 @@ bool Session::InsertCharacter(commands::Command* command) {
 
   if (should_commit) {
     CommitNotTriggeringZeroQuerySuggest(command);
+    if (shortcut_prefix_.has_key_code()) {
+      // It was not a shortcut but the beginning of the next text, like "login".
+      context_->mutable_composer()->InsertCharacterKeyEvent(shortcut_prefix_);
+    }
     if (key.input_style() == commands::KeyEvent::DIRECT_INPUT) {
       // Do ClearUndoContext() because it is a direct input.
       ClearUndoContext();

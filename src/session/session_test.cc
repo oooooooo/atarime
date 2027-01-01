@@ -2561,20 +2561,20 @@ TEST_F(SessionTest, ConvertNextPagePrevPage) {
   //   "page0-cand0"
   //   "page0-cand1"
   //   ...
-  //   "page0-cand8"
+  //   "page0-cand16"
   //   "page1-cand0"
   //   ...
-  //   "page1-cand8"
+  //   "page1-cand16"
   //   "page2-cand0"
   //   ...
-  //   "page2-cand8"
+  //   "page2-cand16"
   {
     Segments segments;
     Segment* segment = nullptr;
     segment = segments.add_segment();
     segment->set_key("あいうえお");
     for (int page_index = 0; page_index < 3; ++page_index) {
-      for (int cand_index = 0; cand_index < 9; ++cand_index) {
+      for (int cand_index = 0; cand_index < 17; ++cand_index) {
         segment->add_candidate()->value =
             absl::StrFormat("page%d-cand%d", page_index, cand_index);
       }
@@ -3258,10 +3258,16 @@ TEST_F(SessionTest, NumbersSelectCandidatesByDefault) {
   SendSpecialKey(commands::KeyEvent::SPACE, &session, &command);
   SendSpecialKey(commands::KeyEvent::SPACE, &session, &command);
   const commands::CandidateWindow page = command.output().candidate_window();
-  ASSERT_EQ(page.candidate_size(), 9);
+  ASSERT_EQ(page.candidate_size(), 17);
 
   SendKey("9", &session, &command);
   EXPECT_PREEDIT(page.candidate(8).value(), command);
+  SendKey("l", &session, &command);
+  SendKey("a", &session, &command);
+  EXPECT_PREEDIT(page.candidate(9).value(), command);
+  SendKey("l", &session, &command);
+  SendKey("l", &session, &command);
+  EXPECT_PREEDIT(page.candidate(16).value(), command);
 }
 
 class SelectCandidateWithAsdfhjklTest : public SessionTest {
@@ -3354,7 +3360,7 @@ TEST_F(SelectCandidateWithAsdfhjklTest, TypesTextWhenKeysHaveNoCandidate) {
   const commands::CandidateWindow page = ShowCandidates("ka");
   Type("le");
   EXPECT_EQ(command_.output().result().value(), page.candidate(1).value());
-  EXPECT_EQ(GetSelectedValue(), "え");
+  EXPECT_EQ(GetSelectedValue(), "ぇ");
 }
 
 TEST_F(SelectCandidateWithAsdfhjklTest, IgnoresFirstKeyWithoutCandidate) {
