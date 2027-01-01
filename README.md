@@ -67,8 +67,10 @@ Windows 10 バージョン 1809 以降と、管理者の権限が必要です。
 `https://github.com/oooooooo/atarime.git` を clone してください。
 `src/bazel-bin/win32/installer/Atarime64.msi` ができます。
 
-このリポジトリの[ワークフロー](.github/workflows/windows.yaml)がビルドとテストをするのは、
-Windows の x64 版だけです。
+このリポジトリのワークフローがビルドとテストをするのは、
+[Windows の x64 版](.github/workflows/windows.yaml)と、
+[Mac の Apple シリコン版](.github/workflows/macos.yaml)だけです。
+Mac 版は開発中で、名前は Mozc のままです。
 
 ## C++ の検査
 
