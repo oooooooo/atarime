@@ -11,7 +11,7 @@ Atarime は、日本語と英語の間に Space を入れる人向けの IME で
 
 ## 特徴
 
-入力：
+### 入力
 
 | 入力 | 変換後 | 補足 |
 | --- | --- | --- |
@@ -26,7 +26,9 @@ Atarime は、日本語と英語の間に Space を入れる人向けの IME で
 | Space | 半角空白 | 既定の設定のとき |
 | Shift+Space | 全角空白 | |
 
-IME のオンとオフ：
+Space `;` は英語と日本語の変換をトグル
+
+### IME のオンとオフ
 
 | 操作 | IME | 補足 |
 | --- | --- | --- |
@@ -44,5 +46,5 @@ IME のオンとオフ：
 
 ## ライセンス
 
-[Mozc](https://github.com/google/mozc) から派生しました。
-ライセンスは [LICENSE](LICENSE) と[第三者のライセンス](src/data/installer/credits_en.html)にあります。
+[Mozc](https://github.com/google/mozc) から派生。
+[LICENSE](LICENSE) と[第三者のライセンス](src/data/installer/credits_en.html) 参照
