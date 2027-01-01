@@ -32,6 +32,7 @@
 #include <optional>
 #include <string>
 
+#include "absl/time/clock.h"
 #include "absl/time/time.h"
 #include "base/file_util.h"
 #include "testing/gunit.h"
@@ -46,6 +47,15 @@ constexpr absl::Duration kTimeout = absl::Seconds(20);
 std::string GetDirectory() {
   return std::string(FileUtil::Dirname(testing::GetSourceFileOrDie(
       {"data", "neural_conversion", "zenz-v3.1-small.gguf"})));
+}
+
+// This has to be the first test, because llama.cpp prepares itself only once in
+// a process.
+TEST(NeuralConverterTest, LoadsInShortTime) {
+  const absl::Time start = absl::Now();
+  const NeuralConverter converter(GetDirectory(), kTimeout);
+  converter.Wait();
+  EXPECT_LT(absl::Now() - start, absl::Seconds(5));
 }
 
 TEST(NeuralConverterTest, ConvertsSentence) {
