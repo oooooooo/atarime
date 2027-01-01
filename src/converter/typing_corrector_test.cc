@@ -93,9 +93,9 @@ class TypingCorrectorTest : public ::testing::Test {
 
 TEST_F(TypingCorrectorTest, FixesOneMistypedKey) {
   // Latin letters are left in the reading.
-  EXPECT_EQ(Correct("arigtaou", "ありgたおう"), "ありがとう");   // swapped
-  EXPECT_EQ(Correct("arigstou", "ありgsとう"), "ありがとう");    // next key
-  EXPECT_EQ(Correct("arigtou", "ありgとう"), "ありがとう");      // missing
+  EXPECT_EQ(Correct("arigtaou", "ありgたおう"), "ありがとう");     // swapped
+  EXPECT_EQ(Correct("arigstou", "ありgsとう"), "ありがとう");      // next key
+  EXPECT_EQ(Correct("arigtou", "ありgとう"), "ありがとう");        // missing
   EXPECT_EQ(Correct("arigfatou", "ありgふぁとう"), "ありがとう");  // extra
   // Every key became kana.
   EXPECT_EQ(Correct("arigaotu", "ありがおつ"), "ありがとう");

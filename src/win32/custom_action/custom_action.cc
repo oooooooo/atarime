@@ -305,8 +305,7 @@ UINT __stdcall ShowNote(MSIHANDLE msi_handle) {
     note += FormatMessageByResourceId(IDS_NOTE_RESTART_APPS);
   }
   PMSIHANDLE record = MsiCreateRecord(0);
-  if (!record ||
-      MsiRecordSetString(record, 0, note.c_str()) != ERROR_SUCCESS) {
+  if (!record || MsiRecordSetString(record, 0, note.c_str()) != ERROR_SUCCESS) {
     return ERROR_INSTALL_FAILURE;
   }
   const int button = MsiProcessMessage(

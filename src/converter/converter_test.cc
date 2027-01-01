@@ -4523,12 +4523,11 @@ class ConverterTypingCorrectionTest : public ConverterTest {
     for (const char key : romaji) {
       composer.InsertCharacter(std::string(1, key));
     }
-    const ConversionRequest request =
-        ConversionRequestBuilder()
-            .SetComposer(composer)
-            .SetConfigView(config)
-            .SetOptions(std::move(options))
-            .Build();
+    const ConversionRequest request = ConversionRequestBuilder()
+                                          .SetComposer(composer)
+                                          .SetConfigView(config)
+                                          .SetOptions(std::move(options))
+                                          .Build();
     ASSERT_TRUE(converter_->StartConversion(request, segments));
   }
 

@@ -119,8 +119,7 @@ class RendererLauncher : public RendererLauncherInterface {
       // Renderer is already launching.
       return;
     }
-    if (status == RendererStatus::RENDERER_READY &&
-        !IsRetryIntervalPassed()) {
+    if (status == RendererStatus::RENDERER_READY && !IsRetryIntervalPassed()) {
       // The renderer may not accept connections yet. After the interval, it is
       // not running anymore. The installer terminates it on every update.
       return;

@@ -221,9 +221,9 @@ class MozcTipShimTest : public ::testing::Test {
     thread_mgr_ = ComCreateInstance<ITfThreadMgrEx>(CLSID_TF_ThreadMgr);
     ASSERT_NE(thread_mgr_, nullptr);
 
-    fs::copy_file(testing::GetSourceFileOrDie(
-                      {"win32", "tip", "mozc_tip64_shim.dll"}),
-                  dir_ / "mozc_tip64.dll");
+    fs::copy_file(
+        testing::GetSourceFileOrDie({"win32", "tip", "mozc_tip64_shim.dll"}),
+        dir_ / "mozc_tip64.dll");
     InstallCore(kOldId);
     ASSERT_EQ(::RegCreateKeyExW(HKEY_CURRENT_USER, kTestKey, 0, nullptr, 0,
                                 KEY_ALL_ACCESS, nullptr, &key_, nullptr),
@@ -249,10 +249,10 @@ class MozcTipShimTest : public ::testing::Test {
   }
 
   void SetCoreId(const std::wstring& id) {
-    ASSERT_EQ(::RegSetKeyValueW(key_.get(), kMozcRegKey, kTipCoreRegValue,
-                                REG_SZ, id.c_str(),
-                                (id.size() + 1) * sizeof(wchar_t)),
-              ERROR_SUCCESS);
+    ASSERT_EQ(
+        ::RegSetKeyValueW(key_.get(), kMozcRegKey, kTipCoreRegValue, REG_SZ,
+                          id.c_str(), (id.size() + 1) * sizeof(wchar_t)),
+        ERROR_SUCCESS);
   }
 
   // Lets the DLLs see the test key instead of HKEY_LOCAL_MACHINE, which only

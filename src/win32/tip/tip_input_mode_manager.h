@@ -108,7 +108,8 @@ class TipInputModeManager : public TipInputModeManagerImpl {
                                    commands::CompositionMode mozc_logical_mode,
                                    commands::CompositionMode mozc_visible_mode);
   // If `force_off` is true, the effective state gets off regardless of
-  // `input_scopes`. The TSF state is kept so that the next field can restore it.
+  // `input_scopes`. The TSF state is kept so that the next field can restore
+  // it.
   Action OnSetFocus(bool system_open_close_mode, DWORD system_conversion_mode,
                     absl::Span<const InputScope> input_scopes,
                     bool force_off = false);

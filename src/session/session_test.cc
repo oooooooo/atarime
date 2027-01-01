@@ -3284,9 +3284,9 @@ TEST_F(SelectCandidateWithAsdfhjklTest, EveryCandidateOnPageHasKeys) {
   for (const auto& candidate : page.candidate()) {
     keys.push_back(candidate.annotation().shortcut());
   }
-  EXPECT_THAT(keys, ::testing::ElementsAre("a", "s", "d", "f", "h", "j", "k",
-                                           "la", "ls", "ld", "lf", "lh", "lj",
-                                           "lk", "ll"));
+  EXPECT_THAT(keys,
+              ::testing::ElementsAre("a", "s", "d", "f", "h", "j", "k", "la",
+                                     "ls", "ld", "lf", "lh", "lj", "lk", "ll"));
 
   for (const auto& candidate : page.candidate()) {
     Type(candidate.annotation().shortcut());

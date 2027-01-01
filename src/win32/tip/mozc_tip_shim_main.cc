@@ -75,8 +75,7 @@ class InstalledCoreLoader final : public TipCoreLoader {
   wil::com_ptr_nothrow<ITfTextInputProcessorEx> CreateTextService(
       const std::wstring& core_name) override {
     wchar_t path[MAX_PATH] = {};
-    const DWORD length =
-        ::GetModuleFileNameW(g_module, path, std::size(path));
+    const DWORD length = ::GetModuleFileNameW(g_module, path, std::size(path));
     if (length == 0 || length == std::size(path)) {
       return nullptr;
     }

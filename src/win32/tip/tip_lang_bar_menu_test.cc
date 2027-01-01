@@ -55,8 +55,8 @@ TEST(TipLangBarMenuTest, AboutItemShowsBuildLabel) {
   // The language of the text depends on the user's settings.
   const std::wstring about = menu.data(0)->text_;
   EXPECT_NE(about.find(L"Atarime"), std::wstring::npos);
-  EXPECT_TRUE(std::regex_search(
-      about, std::wregex(LR"( \(\d{4}\.\d{4}\.\d{4}\)$)")));
+  EXPECT_TRUE(
+      std::regex_search(about, std::wregex(LR"( \(\d{4}\.\d{4}\.\d{4}\)$)")));
 
   const std::wstring help = menu.data(1)->text_;
   EXPECT_FALSE(help.empty());

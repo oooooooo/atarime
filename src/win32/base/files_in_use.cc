@@ -59,10 +59,10 @@ std::vector<fs::path> ListFiles(const std::wstring& dir) {
 
 // Windows does not let anyone open a loaded DLL or a running EXE for writing.
 bool IsInUse(const fs::path& path) {
-  const wil::unique_hfile file(::CreateFile(
-      path.c_str(), GENERIC_WRITE,
-      FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, nullptr,
-      OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr));
+  const wil::unique_hfile file(
+      ::CreateFile(path.c_str(), GENERIC_WRITE,
+                   FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
+                   nullptr, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr));
   return !file && ::GetLastError() == ERROR_SHARING_VIOLATION;
 }
 

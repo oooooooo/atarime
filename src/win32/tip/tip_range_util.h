@@ -69,8 +69,8 @@ class TipRangeUtil {
   static HRESULT GetInputScopes(ITfRange* range, TfEditCookie read_cookie,
                                 std::vector<InputScope>* input_scopes);
 
-  // Returns true if the application says that |range| belongs to a page that has
-  // a URL. e.g. a text field in a web page.
+  // Returns true if the application says that |range| belongs to a page that
+  // has a URL. e.g. a text field in a web page.
   static bool HasPageUrl(ITfRange* range, TfEditCookie read_cookie);
 
   // Retrieves whether the specified |range| is for vertical writing or not.

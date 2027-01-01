@@ -354,7 +354,7 @@ TEST_F(EmojiRewriterTest, CheckInsertPosition) {
 TEST_F(EmojiRewriterTest, InsertsAfterFirstPageOfWords) {
   // The candidates for つき in つきなかば. The same word is shown only once.
   const std::vector<std::string> words = {
-      "つき", "付き", "突き", "つき", "ツキ", "付き", "付", "付き",
+      "つき", "付き", "突き", "つき", "ツキ", "付き", "付",  "付き",
       "築",   "槻",   "月",   "尽き", "月",   "着き", "ツキ"};
   Segments segments;
   Segment* segment = segments.push_back_segment();
@@ -376,9 +376,8 @@ TEST_F(EmojiRewriterTest, InsertsAfterFirstPageOfWords) {
       words_before_emoji.push_back(segment->candidate(i).value);
     }
   }
-  EXPECT_THAT(words_before_emoji,
-              ElementsAre("つき", "付き", "突き", "ツキ", "付", "築", "槻",
-                          "月", "尽き"));
+  EXPECT_THAT(words_before_emoji, ElementsAre("つき", "付き", "突き", "ツキ",
+                                              "付", "築", "槻", "月", "尽き"));
 }
 
 TEST_F(EmojiRewriterTest, QueryNormalization) {

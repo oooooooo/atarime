@@ -658,8 +658,8 @@ bool TipEditSessionImpl::ShouldTurnOffIme(
   return win32::ShouldTurnOffIme(
       {.process_name = *process_name,
        .is_search_field = absl::c_contains(input_scopes, IS_SEARCH),
-       .has_page_url = range != nullptr &&
-                       TipRangeUtil::HasPageUrl(range, read_cookie)},
+       .has_page_url =
+           range != nullptr && TipRangeUtil::HasPageUrl(range, read_cookie)},
       ConfigSnapshot::GetImeOffApps());
 }
 

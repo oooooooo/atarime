@@ -326,8 +326,8 @@ class WordConnector {
     const size_t char_size = strings::OneCharLen(reading[pos]);
     if (char_size >= min_key_size) {
       const bool is_number = absl::ascii_isdigit(reading[pos]);
-      const uint16_t id = is_number ? pos_matcher_.GetNumberId()
-                                    : pos_matcher_.GetUnknownId();
+      const uint16_t id =
+          is_number ? pos_matcher_.GetNumberId() : pos_matcher_.GetUnknownId();
       collector.words().push_back(
           {char_size, id, id, is_number ? kNumberCost : kUnknownCharCost});
     }
@@ -423,8 +423,8 @@ class ReadingScorer : private WordConnector {
     while (head < min_size && typed_[head] == reading[head]) {
       ++head;
     }
-    while (head > 0 && (IsInsideChar(typed_, head) ||
-                        IsInsideChar(reading, head))) {
+    while (head > 0 &&
+           (IsInsideChar(typed_, head) || IsInsideChar(reading, head))) {
       --head;
     }
     size_t tail = 0;
@@ -584,8 +584,7 @@ class EnglishFinder : private WordConnector {
         continue;
       }
       const int cost = ConnectTo(costs, GetUnknownId());
-      const std::string reading =
-          absl::StrCat(paths_[begin].reading, japanese);
+      const std::string reading = absl::StrCat(paths_[begin].reading, japanese);
       AddEnglishWords(end, cost, reading);
       if (end < typed_.size() && absl::ascii_isupper(typed_[end])) {
         const absl::string_view rest = typed_.substr(end);
@@ -627,13 +626,11 @@ class EnglishFinder : private WordConnector {
 
   std::optional<EnglishWord> FindWord(absl::string_view key) const {
     if (const auto it = learned_words_.find(key); it != learned_words_.end()) {
-      const int extra_size =
-          std::max<int>(key.size(), kMaxUsualLearnedSize) -
-          kMaxUsualLearnedSize;
-      return EnglishWord{
-          .value = it->second,
-          .level = kLearnedWordLevel +
-                   extra_size * kLearnedWordLevelPerExtraLetter};
+      const int extra_size = std::max<int>(key.size(), kMaxUsualLearnedSize) -
+                             kMaxUsualLearnedSize;
+      return EnglishWord{.value = it->second,
+                         .level = kLearnedWordLevel +
+                                  extra_size * kLearnedWordLevelPerExtraLetter};
     }
     return LookupEnglishWord(key);
   }

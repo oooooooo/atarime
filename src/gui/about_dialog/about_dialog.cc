@@ -73,8 +73,7 @@ QString ReplaceString(const QString &str) {
   Replace(replaced, "[ForumName]", QObject::tr("product forum"));
 #else  // GOOGLE_JAPANESE_INPUT_BUILD
   Replace(replaced, "[ProductUrl]", "https://github.com/oooooooo/atarime");
-  Replace(replaced, "[ForumUrl]",
-          "https://github.com/oooooooo/atarime/issues");
+  Replace(replaced, "[ForumUrl]", "https://github.com/oooooooo/atarime/issues");
   Replace(replaced, "[ForumName]", QObject::tr("issues"));
 #endif  // GOOGLE_JAPANESE_INPUT_BUILD
 
@@ -101,9 +100,9 @@ AboutDialog::AboutDialog(QWidget *parent)
   setPalette(window_palette);
   setAutoFillBackground(true);
 #ifdef _WIN32
-  version_label->setText(
-      QString::fromWCharArray(kBuildLabel) + " (Mozc " +
-      QString::fromStdString(Version::GetMozcVersion()) + ")");
+  version_label->setText(QString::fromWCharArray(kBuildLabel) + " (Mozc " +
+                         QString::fromStdString(Version::GetMozcVersion()) +
+                         ")");
 #else   // _WIN32
   std::string version_info = "(" + Version::GetMozcVersion() + ")";
   version_label->setText(QLatin1String(version_info.c_str()));
@@ -143,9 +142,9 @@ void AboutDialog::paintEvent(QPaintEvent *event) {
                              Qt::SmoothTransformation);
   logo.setDevicePixelRatio(ratio);
   QPainter painter(this);
-  painter.drawImage(QPoint(width() - kLogoSize - 15,
-                           (color_frame->y() - kLogoSize) / 2),
-                    logo);
+  painter.drawImage(
+      QPoint(width() - kLogoSize - 15, (color_frame->y() - kLogoSize) / 2),
+      logo);
 }
 
 void AboutDialog::SetLinkCallback(LinkCallbackInterface *callback) {

@@ -1929,7 +1929,8 @@ void EngineConverter::set_selection_shortcut(
 
 void EngineConverter::UpdateCandidatePageSize() {
   size_t page_size = request_->candidate_page_size();
-  const size_t num_shortcuts = GetCandidateShortcuts(selection_shortcut_).size();
+  const size_t num_shortcuts =
+      GetCandidateShortcuts(selection_shortcut_).size();
   if (num_shortcuts > 0) {
     // A candidate without a key could not be selected by the shortcuts.
     page_size = request_->has_candidate_page_size()
