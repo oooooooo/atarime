@@ -1917,7 +1917,8 @@ void EngineConverter::SetConfig(std::shared_ptr<const config::Config> config) {
   DCHECK(config);
   config_ = std::move(config);
   updated_command_ = converter::Candidate::DEFAULT_COMMAND;
-  set_selection_shortcut(config_->selection_shortcut());
+  // Virtual calls are not dispatched in the constructor, which calls this.
+  EngineConverter::set_selection_shortcut(config_->selection_shortcut());
   use_cascading_window_ = config_->use_cascading_window();
 }
 

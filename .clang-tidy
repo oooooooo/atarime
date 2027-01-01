@@ -1,0 +1,10 @@
+# The disabled checks warn about code that is harmless and common in Mozc.
+Checks: >
+  -*,
+  bugprone-*,
+  clang-analyzer-*,
+  performance-*,
+  -bugprone-easily-swappable-parameters,
+  -bugprone-narrowing-conversions,
+  -bugprone-signed-bitwise
+WarningsAsErrors: '*'

@@ -70,6 +70,25 @@ Windows 10 バージョン 1809 以降と、管理者の権限が必要です。
 このリポジトリの[ワークフロー](.github/workflows/windows.yaml)がビルドとテストをするのは、
 Windows の x64 版だけです。
 
+## C++ の検査
+
+Linux（WSL を含む）で、リポジトリのルートから実行します。
+[uv](https://docs.astral.sh/uv/) と
+[Bazelisk](https://github.com/bazelbuild/bazelisk) が必要です。
+
+```sh
+git remote add upstream https://github.com/google/mozc.git  # 初回だけ
+git fetch upstream  # 初回と、Mozc の更新を取り込む前
+uv run src/build_tools/check_cpp.py
+```
+
+Mozc から変えた行だけを、コミットしていない変更も含めて検査します。
+新しいファイルは `git add` すると対象になります。ファイルは書き換えません。
+
+* clang-format：書式の違いを表示します。
+* clang-tidy：バグになりやすい書き方を表示します。
+  Linux でコンパイルできない `src/win32` と `src/gui` は対象外です。
+
 ## ライセンス
 
 * Mozc のコード：[BSD 3-Clause License](LICENSE)（Copyright 2010-2026 Google LLC）

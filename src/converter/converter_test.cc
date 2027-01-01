@@ -4526,7 +4526,7 @@ class ConverterTypingCorrectionTest : public ConverterTest {
     const ConversionRequest request = ConversionRequestBuilder()
                                           .SetComposer(composer)
                                           .SetConfigView(config)
-                                          .SetOptions(std::move(options))
+                                          .SetOptions(options)
                                           .Build();
     ASSERT_TRUE(converter_->StartConversion(request, segments));
   }

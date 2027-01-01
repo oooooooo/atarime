@@ -357,7 +357,7 @@ TEST(TypingCorrectorUserDictionaryTest, UsesWordsAllowedByOptions) {
                           dictionary::DictionaryInterface::Callback* callback) {
         callback->OnToken(
             kKey, kKey,
-            dictionary::Token(std::string(kKey), "蟻顔津",
+            dictionary::Token(kKey, "蟻顔津",
                               dictionary::MockUserDictionary::kDefaultCost,
                               dictionary::MockUserDictionary::kDefaultPosId,
                               dictionary::MockUserDictionary::kDefaultPosId,
