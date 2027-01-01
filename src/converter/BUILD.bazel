@@ -1047,6 +1047,7 @@ mozc_cc_test(
     data = ["//data/neural_conversion"],
     target_compatible_with = select({
         "@platforms//os:linux": [],
+        "@platforms//os:macos": [],
         "@platforms//os:windows": [],
         "//conditions:default": ["@platforms//:incompatible"],
     }),
