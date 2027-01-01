@@ -297,6 +297,10 @@ class NeuralConverter::Model {
     llama_model_params model_params = llama_.llama_model_default_params();
     model_params.kv_overrides = overrides;
     model_params.n_gpu_layers = 0;
+    // Without this, llama.cpp compiles the programs for the GPU of Mac, which
+    // takes seconds, even if no layer uses it.
+    ggml_backend_dev_t no_gpus[] = {nullptr};
+    model_params.devices = no_gpus;
     // A mapped file could not be replaced by the installer.
     model_params.load_mode = LLAMA_LOAD_MODE_NONE;
     model_ =
