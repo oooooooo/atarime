@@ -1,5 +1,7 @@
 status	key	command
 Composition	Backspace	Backspace
+Composition	Ctrl LeftWin	CancelAndIMEOff
+Composition	Ctrl RightWin	IMEOn
 Composition	Ctrl [	Cancel
 Composition	Ctrl @	ConvertToHalfAlphanumeric
 Composition	Ctrl g	Delete
@@ -45,6 +47,8 @@ Composition	VirtualLeft	MoveCursorLeft
 Composition	VirtualRight	MoveCursorRight
 Composition	VirtualEnter	Commit
 Conversion	Backspace	Cancel
+Conversion	Ctrl LeftWin	CancelAndIMEOff
+Conversion	Ctrl RightWin	IMEOn
 Conversion	Ctrl [	Cancel
 Conversion	Ctrl @	ConvertToHalfAlphanumeric
 Conversion	Ctrl h	Cancel
@@ -92,6 +96,7 @@ Conversion	Up	ConvertPrev
 Conversion	VirtualLeft	SegmentWidthShrink
 Conversion	VirtualRight	SegmentWidthExpand
 Conversion	VirtualEnter	CommitOnlyFirstSegment
+DirectInput	Ctrl RightWin	IMEOn
 DirectInput	Hankaku/Zenkaku	IMEOn
 DirectInput	Henkan	IMEOn
 DirectInput	Kanji	IMEOn
@@ -102,6 +107,8 @@ Precomposition	Backspace	Revert
 Precomposition	Ctrl Backspace	Undo
 Precomposition	Ctrl F12	LaunchConfigDialog
 Precomposition	Ctrl F7	LaunchWordRegisterDialog
+Precomposition	Ctrl LeftWin	CancelAndIMEOff
+Precomposition	Ctrl RightWin	IMEOn
 Precomposition	Eisu	ToggleAlphanumericMode
 Precomposition	F10	ToggleAlphanumericMode
 Precomposition	Hankaku/Zenkaku	CancelAndIMEOff

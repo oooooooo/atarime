@@ -120,11 +120,6 @@
         <translation></translation>
     </message>
     <message>
-        <location filename="config_dialog.ui" line="822"/>
-        <source>Turn off IME in these applications, separated by ; (from new applications)</source>
-        <translation></translation>
-    </message>
-    <message>
         <location filename="config_dialog.ui" line="809"/>
         <source>Suggest</source>
         <translation></translation>
@@ -378,6 +373,56 @@
     <message>
         <location filename="config_dialog.ui" line="1775"/>
         <source>Reset to defaults</source>
+        <translation></translation>
+    </message>
+    <message>
+        <location filename="config_dialog.ui"/>
+        <source>Insert a halfwidth space between English and Japanese</source>
+        <translation></translation>
+    </message>
+    <message>
+        <location filename="config_dialog.ui"/>
+        <source>IME On/Off</source>
+        <translation></translation>
+    </message>
+    <message>
+        <location filename="config_dialog.ui"/>
+        <source>Applications that turn off the IME automatically</source>
+        <translation></translation>
+    </message>
+    <message>
+        <location filename="config_dialog.ui"/>
+        <source>Address bar of Chrome always turns off the IME. Changes are applied to applications started after this.</source>
+        <translation></translation>
+    </message>
+    <message>
+        <location filename="config_dialog.ui"/>
+        <source>Keys that turn on or off the IME</source>
+        <translation></translation>
+    </message>
+    <message>
+        <location filename="config_dialog.ui"/>
+        <source>Changes are applied to applications started after this, and the keymap style becomes &quot;Custom keymap&quot;.</source>
+        <translation></translation>
+    </message>
+    <message>
+        <location filename="config_dialog.ui"/>
+        <source>Add...</source>
+        <translation></translation>
+    </message>
+    <message>
+        <location filename="config_dialog.ui"/>
+        <source>Remove</source>
+        <translation></translation>
+    </message>
+    <message>
+        <location filename="config_dialog.ui"/>
+        <source>Key</source>
+        <translation></translation>
+    </message>
+    <message>
+        <location filename="config_dialog.ui"/>
+        <source>Action</source>
         <translation></translation>
     </message>
 </context>
@@ -693,6 +738,76 @@
  - Input history
  - Usage statistics and crash reports
  - Administrator settings</source>
+        <translation></translation>
+    </message>
+    <message>
+        <location filename="config_dialog.cc"/>
+        <source>Choose a running application, or type the name of its .exe file.</source>
+        <translation></translation>
+    </message>
+    <message>
+        <location filename="config_dialog.cc"/>
+        <source>Switch on and off</source>
+        <translation></translation>
+    </message>
+    <message>
+        <location filename="config_dialog.cc"/>
+        <source>Turn on</source>
+        <translation></translation>
+    </message>
+    <message>
+        <location filename="config_dialog.cc"/>
+        <source>Turn off</source>
+        <translation></translation>
+    </message>
+    <message>
+        <location filename="config_dialog.cc"/>
+        <source>This key has another function while typing. Do you want to replace it?</source>
+        <translation></translation>
+    </message>
+    <message>
+        <location filename="config_dialog.cc"/>
+        <source>The function of this key cannot be changed.</source>
+        <translation></translation>
+    </message>
+    <message>
+        <location filename="config_dialog.cc"/>
+        <source>The custom keymap that you saved before will be replaced with the current keymap and this change. Do you want to continue?</source>
+        <translation></translation>
+    </message>
+    <message>
+        <location filename="config_dialog.cc"/>
+        <source>LeftWin</source>
+        <translation></translation>
+    </message>
+    <message>
+        <location filename="config_dialog.cc"/>
+        <source>RightWin</source>
+        <translation></translation>
+    </message>
+    <message>
+        <location filename="config_dialog.cc"/>
+        <source>Hankaku/Zenkaku</source>
+        <translation></translation>
+    </message>
+    <message>
+        <location filename="config_dialog.cc"/>
+        <source>Henkan</source>
+        <translation></translation>
+    </message>
+    <message>
+        <location filename="config_dialog.cc"/>
+        <source>Muhenkan</source>
+        <translation></translation>
+    </message>
+    <message>
+        <location filename="config_dialog.cc"/>
+        <source>Hiragana</source>
+        <translation></translation>
+    </message>
+    <message>
+        <location filename="config_dialog.cc"/>
+        <source>Eisu</source>
         <translation></translation>
     </message>
 </context>

@@ -30,7 +30,9 @@
 // Qt component of configure dialog for Mozc
 #include "gui/config_dialog/config_dialog.h"
 
+#include <QInputDialog>
 #include <QMessageBox>
+#include <QWheelEvent>
 #include <algorithm>
 #include <cstdint>
 #include <istream>
@@ -38,7 +40,9 @@
 #include <memory>
 #include <sstream>
 #include <string>
+#include <vector>
 
+#include "absl/algorithm/container.h"
 #include "absl/log/check.h"
 #include "absl/log/log.h"
 #include "absl/strings/string_view.h"
@@ -49,10 +53,13 @@
 #include "config/config_handler.h"
 #include "gui/base/stats_config_util.h"
 #include "gui/base/util.h"
+#include "gui/config_dialog/keybinding_editor.h"
 #include "gui/config_dialog/keymap_editor.h"
 #include "gui/config_dialog/roman_table_editor.h"
 #include "protocol/config.pb.h"
+#include "session/ime_key_table.h"
 #include "session/keymap.h"
+#include "win32/base/ime_off_policy.h"
 
 #if defined(__ANDROID__) || defined(__wasm__)
 #error "This platform is not supported."
@@ -79,6 +86,25 @@ void Connect(const QList<T*>& objects, const char* signal,
        itr != objects.end(); ++itr) {
     QObject::connect(*itr, signal, receiver, slot);
   }
+}
+
+// The wheel would change the value while the user scrolls the table that has
+// this box.
+class ComboBoxInTable : public QComboBox {
+ protected:
+  void wheelEvent(QWheelEvent* event) override { event->ignore(); }
+};
+
+std::string LoadPredefinedKeymapTable(
+    mozc::config::Config::SessionKeymap keymap) {
+  const char* keymap_file =
+      mozc::keymap::KeyMapManager::GetKeyMapFileName(keymap);
+  std::unique_ptr<std::istream> ifs(
+      mozc::ConfigFileStream::LegacyOpen(keymap_file));
+  CHECK(ifs.get() != nullptr);  // should never happen
+  std::stringstream buffer;
+  buffer << ifs->rdbuf();
+  return buffer.str();
 }
 }  // namespace
 
@@ -130,8 +156,7 @@ ConfigDialog::ConfigDialog()
 
   if constexpr (port::IsLinuxBase()) {
     // The last "misc" tab has no valid configs on Linux
-    constexpr int kMiscTabIndex = 6;
-    configDialogTabWidget->removeTab(kMiscTabIndex);
+    configDialogTabWidget->removeTab(configDialogTabWidget->indexOf(miscTab));
   }
 #endif  // NDEBUG
 
@@ -206,8 +231,8 @@ ConfigDialog::ConfigDialog()
     // Mode indicator is available only on Windows.
     useModeIndicator->hide();
     // Turning off the IME by application is available only on Windows.
-    imeOffAppsLabel->hide();
-    imeOffAppsLineEdit->hide();
+    imeOffAppsHeader->hide();
+    imeOffAppsGroup->hide();
   }
 
   // Reset texts explicitly for translations.
@@ -225,6 +250,25 @@ ConfigDialog::ConfigDialog()
                    SLOT(EditUserDictionary()));
   QObject::connect(editKeymapButton, SIGNAL(clicked()), this,
                    SLOT(EditKeymap()));
+  QObject::connect(addImeOffAppButton, SIGNAL(clicked()), this,
+                   SLOT(AddImeOffApp()));
+  QObject::connect(removeImeOffAppButton, SIGNAL(clicked()), this,
+                   SLOT(RemoveImeOffApp()));
+  QObject::connect(imeOffAppsList, &QListWidget::itemSelectionChanged, this,
+                   [this] {
+                     removeImeOffAppButton->setEnabled(
+                         !imeOffAppsList->selectedItems().isEmpty());
+                   });
+  QObject::connect(addImeKeyButton, SIGNAL(clicked()), this, SLOT(AddImeKey()));
+  QObject::connect(removeImeKeyButton, SIGNAL(clicked()), this,
+                   SLOT(RemoveImeKey()));
+  QObject::connect(imeKeysTable, &QTableWidget::itemSelectionChanged, this,
+                   [this] {
+                     removeImeKeyButton->setEnabled(
+                         !imeKeysTable->selectedItems().isEmpty());
+                   });
+  QObject::connect(keymapSettingComboBox, SIGNAL(currentIndexChanged(int)),
+                   this, SLOT(UpdateImeKeysTable()));
   QObject::connect(resetToDefaultsButton, SIGNAL(clicked()), this,
                    SLOT(ResetToDefaults()));
   QObject::connect(editRomanTableButton, SIGNAL(clicked()), this,
@@ -253,8 +297,6 @@ ConfigDialog::ConfigDialog()
           SLOT(EnableApplyButton()));
   Connect(findChildren<QSpinBox*>(), SIGNAL(editingFinished()), this,
           SLOT(EnableApplyButton()));
-  QObject::connect(imeOffAppsLineEdit, SIGNAL(textEdited(QString)), this,
-                   SLOT(EnableApplyButton()));
   // 'Apply' button is disabled on launching.
   configDialogButtonBox->button(QDialogButtonBox::Apply)->setEnabled(false);
 
@@ -520,6 +562,7 @@ void ConfigDialog::ConvertFromProto(const config::Config& config) {
   SET_COMBOBOX(keymapSettingComboBox, SessionKeymap, session_keymap);
 
   custom_keymap_table_ = config.custom_keymap_table();
+  UpdateImeKeysTable();
   custom_roman_table_ = config.custom_roman_table();
 
   // tab2
@@ -562,11 +605,12 @@ void ConfigDialog::ConvertFromProto(const config::Config& config) {
 
   SET_CHECKBOX(useModeIndicator, use_mode_indicator);
 
-  QStringList ime_off_apps;
+  SET_CHECKBOX(addSpaceBetweenLanguagesCheckBox, add_space_between_languages);
+
+  imeOffAppsList->clear();
   for (const std::string& name : config.ime_off_apps().process_names()) {
-    ime_off_apps.append(QString::fromStdString(name));
+    imeOffAppsList->addItem(QString::fromStdString(name));
   }
-  imeOffAppsLineEdit->setText(ime_off_apps.join("; "));
 
   // tab4
   SET_CHECKBOX(historySuggestCheckBox, use_history_suggest);
@@ -643,11 +687,12 @@ void ConfigDialog::ConvertToProto(config::Config* config) const {
 
   GET_CHECKBOX(useModeIndicator, use_mode_indicator);
 
+  GET_CHECKBOX(addSpaceBetweenLanguagesCheckBox, add_space_between_languages);
+
   config->mutable_ime_off_apps()->clear_process_names();
-  for (const QString& name : imeOffAppsLineEdit->text().split(';')) {
-    if (const QString trimmed = name.trimmed(); !trimmed.isEmpty()) {
-      config->mutable_ime_off_apps()->add_process_names(trimmed.toStdString());
-    }
+  for (int i = 0; i < imeOffAppsList->count(); ++i) {
+    config->mutable_ime_off_apps()->add_process_names(
+        imeOffAppsList->item(i)->text().toStdString());
   }
 
   uint32_t auto_conversion_key = 0;
@@ -734,30 +779,176 @@ void ConfigDialog::EditUserDictionary() {
   client_->LaunchTool("dictionary_tool", "");
 }
 
-void ConfigDialog::EditKeymap() {
-  std::string current_keymap_table = "";
+std::string ConfigDialog::GetCurrentKeymapTable() const {
   const QString keymap_name = keymapSettingComboBox->currentText();
   const std::map<QString, config::Config::SessionKeymap>::const_iterator itr =
       keymapname_sessionkeymap_map_.find(keymap_name);
   if (itr != keymapname_sessionkeymap_map_.end()) {
-    // Load from predefined mapping file.
-    const char* keymap_file =
-        keymap::KeyMapManager::GetKeyMapFileName(itr->second);
-    std::unique_ptr<std::istream> ifs(
-        ConfigFileStream::LegacyOpen(keymap_file));
-    CHECK(ifs.get() != nullptr);  // should never happen
-    std::stringstream buffer;
-    buffer << ifs->rdbuf();
-    current_keymap_table = buffer.str();
-  } else {
-    current_keymap_table = custom_keymap_table_;
+    return LoadPredefinedKeymapTable(itr->second);
   }
+  return custom_keymap_table_;
+}
+
+std::string ConfigDialog::GetImeKeymapTable() const {
+  const std::string table = GetCurrentKeymapTable();
+  return table.empty() ? LoadPredefinedKeymapTable(
+                             config::ConfigHandler::GetDefaultKeyMap())
+                       : table;
+}
+
+void ConfigDialog::SetCustomKeymapTable(const std::string& table) {
+  custom_keymap_table_ = table;
+  // set keymapSettingComboBox to "Custom keymap"
+  keymapSettingComboBox->setCurrentIndex(0);
+  // The index does not change if it has already been "Custom keymap".
+  UpdateImeKeysTable();
+}
+
+void ConfigDialog::EditKeymap() {
   std::string output;
-  if (gui::KeyMapEditorDialog::Show(this, current_keymap_table, &output)) {
-    custom_keymap_table_ = output;
-    // set keymapSettingComboBox to "Custom keymap"
-    keymapSettingComboBox->setCurrentIndex(0);
+  if (gui::KeyMapEditorDialog::Show(this, GetCurrentKeymapTable(), &output)) {
+    SetCustomKeymapTable(output);
   }
+}
+
+void ConfigDialog::AddImeOffApp() {
+  QStringList running_apps;
+#ifdef _WIN32
+  for (const std::string& name : WinUtil::GetRunningAppNames()) {
+    running_apps.append(QString::fromStdString(name));
+  }
+#endif  // _WIN32
+  bool accepted = false;
+  const QString typed = QInputDialog::getItem(
+      this, windowTitle(),
+      tr("Choose a running application, or type the name of its .exe file."),
+      running_apps, 0, /*editable=*/true, &accepted);
+  const QString name =
+      QString::fromStdString(win32::ToProcessName(typed.toStdString()));
+  if (!accepted || name.isEmpty()) {
+    return;
+  }
+  // Qt::MatchFixedString is case-insensitive, as the names are.
+  const QList<QListWidgetItem*> same_apps =
+      imeOffAppsList->findItems(name, Qt::MatchFixedString);
+  if (!same_apps.isEmpty()) {
+    imeOffAppsList->setCurrentItem(same_apps.front());
+    return;
+  }
+  imeOffAppsList->addItem(name);
+  imeOffAppsList->setCurrentRow(imeOffAppsList->count() - 1);
+}
+
+void ConfigDialog::RemoveImeOffApp() {
+  delete imeOffAppsList->currentItem();
+}
+
+void ConfigDialog::UpdateImeKeysTable() {
+  const std::vector<keymap::ImeKey> ime_keys =
+      keymap::GetImeKeys(GetImeKeymapTable());
+  imeKeysTable->setRowCount(0);
+  imeKeysTable->setRowCount(static_cast<int>(ime_keys.size()));
+  for (int row = 0; row < imeKeysTable->rowCount(); ++row) {
+    const std::string& key = ime_keys[row].key;
+    QStringList key_names;
+    for (const QString& name : QString::fromStdString(key).split(' ')) {
+      key_names.append(tr(name.toUtf8().constData()));
+    }
+    QTableWidgetItem* item = new QTableWidgetItem(key_names.join('+'));
+    item->setData(Qt::UserRole, QString::fromStdString(key));
+    imeKeysTable->setItem(row, 0, item);
+
+    // The order is the same as ImeKeyAction.
+    QComboBox* action = new ComboBoxInTable;
+    action->addItem(tr("Switch on and off"));
+    action->addItem(tr("Turn on"));
+    action->addItem(tr("Turn off"));
+    action->setCurrentIndex(static_cast<int>(ime_keys[row].action));
+    imeKeysTable->setCellWidget(row, 1, action);
+    // Queued because the slot deletes the sender.
+    QObject::connect(
+        action, &QComboBox::activated, this,
+        [this, key](int index) {
+          SetImeKeyAction(key, static_cast<keymap::ImeKeyAction>(index));
+        },
+        Qt::QueuedConnection);
+  }
+}
+
+bool ConfigDialog::ConfirmCustomKeymapReplacement() {
+  const bool is_custom = keymapSettingComboBox->currentIndex() == 0;
+  return is_custom || custom_keymap_table_.empty() ||
+         QMessageBox::Ok ==
+             QMessageBox::question(
+                 this, windowTitle(),
+                 tr("The custom keymap that you saved before will be replaced "
+                    "with the current keymap and this change. Do you want to "
+                    "continue?"),
+                 QMessageBox::Ok | QMessageBox::Cancel, QMessageBox::Cancel);
+}
+
+bool ConfigDialog::SelectImeKey(const std::string& key) {
+  for (int row = 0; row < imeKeysTable->rowCount(); ++row) {
+    if (imeKeysTable->item(row, 0)->data(Qt::UserRole).toString() ==
+        QString::fromStdString(key)) {
+      imeKeysTable->selectRow(row);
+      return true;
+    }
+  }
+  return false;
+}
+
+void ConfigDialog::SetImeKeyAction(const std::string& key,
+                                   keymap::ImeKeyAction action) {
+  const std::string table = GetImeKeymapTable();
+  if (absl::c_linear_search(keymap::GetImeKeys(table),
+                            keymap::ImeKey{key, action})) {
+    return;
+  }
+  if (keymap::HasOtherCommand(table, key) &&
+      QMessageBox::Ok !=
+          QMessageBox::question(
+              this, windowTitle(),
+              tr("This key has another function while typing. Do you want to "
+                 "replace it?"),
+              QMessageBox::Ok | QMessageBox::Cancel, QMessageBox::Cancel)) {
+    UpdateImeKeysTable();
+    return;
+  }
+  if (!ConfirmCustomKeymapReplacement()) {
+    UpdateImeKeysTable();
+    return;
+  }
+  SetCustomKeymapTable(keymap::SetImeKey(table, key, action));
+  SelectImeKey(key);
+  EnableApplyButton();
+}
+
+void ConfigDialog::AddImeKey() {
+  KeyBindingEditor editor(this, nullptr);
+  if (editor.exec() != QDialog::Accepted) {
+    return;
+  }
+  const std::string key = editor.GetBinding().toStdString();
+  if (!keymap::IsConfigurableImeKey(key)) {
+    QMessageBox::information(this, windowTitle(),
+                             tr("The function of this key cannot be changed."));
+    return;
+  }
+  if (!SelectImeKey(key)) {
+    SetImeKeyAction(key, keymap::ImeKeyAction::kToggle);
+  }
+}
+
+void ConfigDialog::RemoveImeKey() {
+  if (!ConfirmCustomKeymapReplacement()) {
+    return;
+  }
+  const std::string key = imeKeysTable->item(imeKeysTable->currentRow(), 0)
+                              ->data(Qt::UserRole)
+                              .toString()
+                              .toStdString();
+  SetCustomKeymapTable(keymap::RemoveImeKey(GetImeKeymapTable(), key));
 }
 
 void ConfigDialog::EditRomanTable() {

@@ -41,6 +41,7 @@
 #include "client/client_interface.h"
 #include "gui/config_dialog/ui_config_dialog.h"
 #include "protocol/config.pb.h"
+#include "session/ime_key_table.h"
 
 namespace mozc {
 namespace gui {
@@ -73,6 +74,11 @@ class ConfigDialog : public QDialog, private Ui::ConfigDialog {
   virtual void SelectSuggestionSetting(int state);
   virtual void LaunchAdministrationDialog();
   virtual void EnableApplyButton();
+  virtual void AddImeOffApp();
+  virtual void RemoveImeOffApp();
+  virtual void AddImeKey();
+  virtual void RemoveImeKey();
+  virtual void UpdateImeKeysTable();
 
  protected:
   bool eventFilter(QObject* obj, QEvent* event) override;
@@ -88,6 +94,19 @@ class ConfigDialog : public QDialog, private Ui::ConfigDialog {
   void ConvertFromProto(const config::Config& config);
   bool Update();
   void Reload();
+  // Returns the keymap table that is selected in the dialog.
+  std::string GetCurrentKeymapTable() const;
+  // Same as GetCurrentKeymapTable() except that an empty custom keymap is
+  // replaced with the default one, as the server does.
+  std::string GetImeKeymapTable() const;
+  // Uses `table` as the custom keymap.
+  void SetCustomKeymapTable(const std::string& table);
+  // Returns false if the user wants to keep the saved custom keymap, which a
+  // change to a predefined keymap would replace.
+  bool ConfirmCustomKeymapReplacement();
+  // Returns false if `key` is not in the table.
+  bool SelectImeKey(const std::string& key);
+  void SetImeKeyAction(const std::string& key, keymap::ImeKeyAction action);
 
   std::unique_ptr<client::ClientInterface> client_;
   std::string custom_keymap_table_;

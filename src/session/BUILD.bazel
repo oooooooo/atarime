@@ -416,6 +416,33 @@ mozc_cc_test(
     ],
 )
 
+mozc_cc_library(
+    name = "ime_key_table",
+    srcs = ["ime_key_table.cc"],
+    hdrs = ["ime_key_table.h"],
+    visibility = ["//gui:__subpackages__"],
+    deps = [
+        "//composer:key_event_util",
+        "//composer:key_parser",
+        "//protocol:commands_cc_proto",
+        "@com_google_absl//absl/algorithm:container",
+        "@com_google_absl//absl/strings",
+    ],
+)
+
+mozc_cc_test(
+    name = "ime_key_table_test",
+    size = "small",
+    srcs = ["ime_key_table_test.cc"],
+    deps = [
+        ":ime_key_table",
+        ":keymap",
+        "//base:config_file_stream",
+        "//protocol:config_cc_proto",
+        "//testing:gunit_main",
+    ],
+)
+
 mozc_py_binary(
     name = "gen_session_stress_test_data",
     srcs = ["gen_session_stress_test_data.py"],

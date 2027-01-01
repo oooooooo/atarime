@@ -4226,6 +4226,33 @@ TEST_F(SessionTest, CtrlSpaceTogglesIme) {
   EXPECT_EQ(session.context().state(), ImeContext::DIRECT);
 }
 
+TEST_F(SessionTest, CtrlWinTurnsImeOnAndOff) {
+  for (const auto keymap : {config::Config::MSIME, config::Config::ATOK,
+                            config::Config::KOTOERI}) {
+    config::Config config = config::ConfigHandler::DefaultConfig();
+    config.set_session_keymap(keymap);
+
+    Session session(*engine_);
+    session.SetConfig(config);
+    session.SetKeyMapManager(std::make_shared<keymap::KeyMapManager>(config));
+    InitSessionToDirect(&session);
+
+    commands::Command command;
+    EXPECT_TRUE(SendKey("Ctrl RightWin", &session, &command));
+    EXPECT_TRUE(command.output().consumed());
+    EXPECT_EQ(session.context().state(), ImeContext::PRECOMPOSITION);
+
+    // Turning on again keeps the input.
+    InsertCharacterChars("a", &session, &command);
+    EXPECT_TRUE(SendKey("Ctrl RightWin", &session, &command));
+    EXPECT_EQ(session.context().state(), ImeContext::COMPOSITION);
+
+    EXPECT_TRUE(SendKey("Ctrl LeftWin", &session, &command));
+    EXPECT_TRUE(command.output().consumed());
+    EXPECT_EQ(session.context().state(), ImeContext::DIRECT);
+  }
+}
+
 TEST_F(SessionTest, TurningOnImeAgainKeepsInput) {
   config::Config config = config::ConfigHandler::DefaultConfig();
   config.set_session_keymap(config::Config::MSIME);

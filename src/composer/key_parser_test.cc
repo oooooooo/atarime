@@ -224,7 +224,7 @@ TEST(KeyParserTest, Combination) {
 
 TEST(KeyParserTest, GetSpecialKeyString) {
   // Strings are defined in gui/config_dialog/keybinding_editor.cc
-  EXPECT_EQ(KeyEvent::NUM_SPECIALKEYS, 78);
+  EXPECT_EQ(KeyEvent::NUM_SPECIALKEYS, 80);
   EXPECT_EQ(KeyParser::GetSpecialKeyString(KeyEvent::ON), "on");
   EXPECT_EQ(KeyParser::GetSpecialKeyString(KeyEvent::OFF), "off");
   EXPECT_EQ(KeyParser::GetSpecialKeyString(KeyEvent::LEFT), "left");
@@ -310,6 +310,8 @@ TEST(KeyParserTest, GetSpecialKeyString) {
   EXPECT_EQ(KeyParser::GetSpecialKeyString(KeyEvent::IME_ACTION), "imeaction");
   EXPECT_EQ(KeyParser::GetSpecialKeyString(KeyEvent::UNDEFINED_KEY),
             "undefinedkey");
+  EXPECT_EQ(KeyParser::GetSpecialKeyString(KeyEvent::LEFT_WIN), "leftwin");
+  EXPECT_EQ(KeyParser::GetSpecialKeyString(KeyEvent::RIGHT_WIN), "rightwin");
 }
 
 }  // namespace

@@ -287,6 +287,222 @@
          </item>
         </layout>
        </widget>
+       <widget class="QWidget" name="imeOnOffTab">
+        <attribute name="title">
+         <string>IME On/Off</string>
+        </attribute>
+        <layout class="QVBoxLayout" name="imeOnOffTabLayout">
+         <property name="spacing">
+          <number>0</number>
+         </property>
+         <item>
+          <widget class="QFrame" name="imeOffAppsHeader">
+           <property name="frameShape">
+            <enum>QFrame::Shape::NoFrame</enum>
+           </property>
+           <property name="class" stdset="0">
+            <string>setting-group-header</string>
+           </property>
+           <layout class="QHBoxLayout" name="imeOffAppsHeaderLayout">
+            <item>
+             <widget class="QLabel" name="imeOffAppsLabel">
+              <property name="text">
+               <string>Applications that turn off the IME automatically</string>
+              </property>
+             </widget>
+            </item>
+            <item>
+             <widget class="Line" name="imeOffAppsLine">
+              <property name="sizePolicy">
+               <sizepolicy hsizetype="MinimumExpanding" vsizetype="Fixed">
+                <horstretch>0</horstretch>
+                <verstretch>0</verstretch>
+               </sizepolicy>
+              </property>
+              <property name="orientation">
+               <enum>Qt::Orientation::Horizontal</enum>
+              </property>
+              <property name="class" stdset="0">
+               <string>setting-group-line</string>
+              </property>
+             </widget>
+            </item>
+           </layout>
+          </widget>
+         </item>
+         <item>
+          <widget class="QFrame" name="imeOffAppsGroup">
+           <property name="sizePolicy">
+            <sizepolicy hsizetype="Preferred" vsizetype="Expanding">
+             <horstretch>0</horstretch>
+             <verstretch>2</verstretch>
+            </sizepolicy>
+           </property>
+           <property name="frameShape">
+            <enum>QFrame::Shape::NoFrame</enum>
+           </property>
+           <property name="class" stdset="0">
+            <string>setting-group-layout</string>
+           </property>
+           <layout class="QGridLayout" name="imeOffAppsLayout">
+            <item row="0" column="0" colspan="2">
+             <widget class="QLabel" name="imeOffAppsNote">
+              <property name="text">
+               <string>Address bar of Chrome always turns off the IME. Changes are applied to applications started after this.</string>
+              </property>
+              <property name="wordWrap">
+               <bool>true</bool>
+              </property>
+             </widget>
+            </item>
+            <item row="1" column="0" rowspan="3">
+             <widget class="QListWidget" name="imeOffAppsList"/>
+            </item>
+            <item row="1" column="1">
+             <widget class="QPushButton" name="addImeOffAppButton">
+              <property name="text">
+               <string>Add...</string>
+              </property>
+             </widget>
+            </item>
+            <item row="2" column="1">
+             <widget class="QPushButton" name="removeImeOffAppButton">
+              <property name="enabled">
+               <bool>false</bool>
+              </property>
+              <property name="text">
+               <string>Remove</string>
+              </property>
+             </widget>
+            </item>
+            <item row="3" column="1">
+             <spacer name="imeOffAppsSpacer">
+              <property name="orientation">
+               <enum>Qt::Orientation::Vertical</enum>
+              </property>
+             </spacer>
+            </item>
+           </layout>
+          </widget>
+         </item>
+         <item>
+          <widget class="QFrame" name="imeKeysHeader">
+           <property name="frameShape">
+            <enum>QFrame::Shape::NoFrame</enum>
+           </property>
+           <property name="class" stdset="0">
+            <string>setting-group-header</string>
+           </property>
+           <layout class="QHBoxLayout" name="imeKeysHeaderLayout">
+            <item>
+             <widget class="QLabel" name="imeKeysLabel">
+              <property name="text">
+               <string>Keys that turn on or off the IME</string>
+              </property>
+             </widget>
+            </item>
+            <item>
+             <widget class="Line" name="imeKeysLine">
+              <property name="sizePolicy">
+               <sizepolicy hsizetype="MinimumExpanding" vsizetype="Fixed">
+                <horstretch>0</horstretch>
+                <verstretch>0</verstretch>
+               </sizepolicy>
+              </property>
+              <property name="orientation">
+               <enum>Qt::Orientation::Horizontal</enum>
+              </property>
+              <property name="class" stdset="0">
+               <string>setting-group-line</string>
+              </property>
+             </widget>
+            </item>
+           </layout>
+          </widget>
+         </item>
+         <item>
+          <widget class="QFrame" name="imeKeysGroup">
+           <property name="sizePolicy">
+            <sizepolicy hsizetype="Preferred" vsizetype="Expanding">
+             <horstretch>0</horstretch>
+             <verstretch>3</verstretch>
+            </sizepolicy>
+           </property>
+           <property name="frameShape">
+            <enum>QFrame::Shape::NoFrame</enum>
+           </property>
+           <property name="class" stdset="0">
+            <string>setting-group-layout</string>
+           </property>
+           <layout class="QGridLayout" name="imeKeysLayout">
+            <item row="0" column="0" colspan="2">
+             <widget class="QLabel" name="imeKeysNote">
+              <property name="text">
+               <string>Changes are applied to applications started after this, and the keymap style becomes &quot;Custom keymap&quot;.</string>
+              </property>
+              <property name="wordWrap">
+               <bool>true</bool>
+              </property>
+             </widget>
+            </item>
+            <item row="1" column="0" rowspan="3">
+             <widget class="QTableWidget" name="imeKeysTable">
+              <property name="editTriggers">
+               <set>QAbstractItemView::EditTrigger::NoEditTriggers</set>
+              </property>
+              <property name="selectionMode">
+               <enum>QAbstractItemView::SelectionMode::SingleSelection</enum>
+              </property>
+              <property name="selectionBehavior">
+               <enum>QAbstractItemView::SelectionBehavior::SelectRows</enum>
+              </property>
+              <attribute name="horizontalHeaderStretchLastSection">
+               <bool>true</bool>
+              </attribute>
+              <attribute name="verticalHeaderVisible">
+               <bool>false</bool>
+              </attribute>
+              <column>
+               <property name="text">
+                <string>Key</string>
+               </property>
+              </column>
+              <column>
+               <property name="text">
+                <string>Action</string>
+               </property>
+              </column>
+             </widget>
+            </item>
+            <item row="1" column="1">
+             <widget class="QPushButton" name="addImeKeyButton">
+              <property name="text">
+               <string>Add...</string>
+              </property>
+             </widget>
+            </item>
+            <item row="2" column="1">
+             <widget class="QPushButton" name="removeImeKeyButton">
+              <property name="enabled">
+               <bool>false</bool>
+              </property>
+              <property name="text">
+               <string>Remove</string>
+              </property>
+             </widget>
+            </item>
+            <item row="3" column="1">
+             <spacer name="imeKeysSpacer">
+              <property name="orientation">
+               <enum>Qt::Orientation::Vertical</enum>
+              </property>
+             </spacer>
+            </item>
+           </layout>
+          </widget>
+         </item>
+        </layout>
+       </widget>
        <widget class="QWidget" name="dictionaryTab">
         <attribute name="title">
          <string>Dictionary</string>
@@ -816,14 +1032,11 @@
              </widget>
             </item>
             <item row="5" column="0" colspan="7">
-             <widget class="QLabel" name="imeOffAppsLabel">
+             <widget class="QCheckBox" name="addSpaceBetweenLanguagesCheckBox">
               <property name="text">
-               <string>Turn off IME in these applications, separated by ; (from new applications)</string>
+               <string>Insert a halfwidth space between English and Japanese</string>
               </property>
              </widget>
-            </item>
-            <item row="6" column="0" colspan="7">
-             <widget class="QLineEdit" name="imeOffAppsLineEdit"/>
             </item>
            </layout>
           </widget>

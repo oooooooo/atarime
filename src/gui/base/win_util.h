@@ -31,6 +31,8 @@
 #define MOZC_GUI_BASE_WIN_UTIL_H_
 
 #include <cstdint>
+#include <string>
+#include <vector>
 
 namespace mozc {
 namespace gui {
@@ -46,6 +48,9 @@ class WinUtil {
   // described in the following document.
   // http://msdn.microsoft.com/en-us/library/windows/desktop/ms633539.aspx
   static void ActivateWindow(uint32_t process_id);
+
+  // Returns the sorted executable names of the applications that have a window.
+  static std::vector<std::string> GetRunningAppNames();
 
   // return true if IME hotkey is disabled.
   static bool GetIMEHotKeyDisabled();

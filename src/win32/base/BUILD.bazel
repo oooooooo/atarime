@@ -226,6 +226,10 @@ mozc_cc_library(
     name = "ime_off_policy",
     srcs = ["ime_off_policy.cc"],
     hdrs = ["ime_off_policy.h"],
+    visibility = [
+        "//gui:__subpackages__",
+        "//win32:__subpackages__",
+    ],
     deps = [
         "@com_google_absl//absl/algorithm:container",
         "@com_google_absl//absl/strings",

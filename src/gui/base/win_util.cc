@@ -44,11 +44,14 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <set>
 #include <string>
 #include <string_view>
+#include <vector>
 
 #include "absl/log/log.h"
 #include "absl/strings/resize_and_overwrite.h"
+#include "base/file_util.h"
 #include "base/system_util.h"
 #include "base/win32/com.h"
 #include "base/win32/hresult.h"
@@ -65,6 +68,7 @@ using unique_prop_variant_default_init =
 using ::mozc::win32::ComCreateInstance;
 using ::mozc::win32::HResult;
 using ::mozc::win32::Utf8ToWide;
+using ::mozc::win32::WideToUtf8;
 
 wil::com_ptr_nothrow<IShellLink> InitializeShellLinkItem(
     const std::wstring_view argument, const std::wstring_view item_title) {
@@ -265,6 +269,32 @@ constexpr wchar_t kIMEHotKeyEntryData[] = L"3";
 }  // namespace
 
 // static
+std::vector<std::string> WinUtil::GetRunningAppNames() {
+  std::set<std::string> names;
+  ::EnumWindows(
+      [](HWND window, LPARAM param) -> BOOL {
+        if (!::IsWindowVisible(window) || ::GetWindowTextLengthW(window) == 0) {
+          return TRUE;
+        }
+        DWORD process_id = 0;
+        ::GetWindowThreadProcessId(window, &process_id);
+        const wil::unique_process_handle process(::OpenProcess(
+            PROCESS_QUERY_LIMITED_INFORMATION, FALSE, process_id));
+        wchar_t path[MAX_PATH] = {};
+        DWORD length = MAX_PATH;
+        if (process &&
+            ::QueryFullProcessImageNameW(process.get(), 0, path, &length)) {
+          reinterpret_cast<std::set<std::string>*>(param)->insert(
+              FileUtil::Basename(WideToUtf8(std::wstring_view(path, length))));
+        }
+        return TRUE;
+      },
+      reinterpret_cast<LPARAM>(&names));
+  // This process only draws the frames of other applications.
+  names.erase("ApplicationFrameHost.exe");
+  return {names.begin(), names.end()};
+}
+
 bool WinUtil::GetIMEHotKeyDisabled() {
   // RegGetValueW always null-terminates the string.
   wchar_t data[4] = {};

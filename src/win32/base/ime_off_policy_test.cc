@@ -51,6 +51,17 @@ TEST(ImeOffPolicyTest, AppNameIsCaseInsensitive) {
                                {"windowsterminal.EXE"}));
 }
 
+TEST(ImeOffPolicyTest, AppCanBeTypedInShorterOrLongerForm) {
+  EXPECT_EQ(ToProcessName("Code.exe"), "Code.exe");
+  EXPECT_EQ(ToProcessName(" Code "), "Code.exe");
+  EXPECT_EQ(ToProcessName("Code.EXE"), "Code.EXE");
+  EXPECT_EQ(ToProcessName("\"C:\\Program Files\\App\\Code.exe\""),
+            "Code.exe");
+  EXPECT_EQ(ToProcessName("C:/App/Code.exe"), "Code.exe");
+  EXPECT_EQ(ToProcessName("  "), "");
+  EXPECT_EQ(ToProcessName("C:\\App\\"), "");
+}
+
 TEST(ImeOffPolicyTest, ChromeAddressBarTurnsOffIme) {
   EXPECT_TRUE(ShouldTurnOffIme(
       {.process_name = "chrome.exe", .is_search_field = true}, {}));

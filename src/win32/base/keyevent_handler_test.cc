@@ -54,6 +54,7 @@
 #include "ipc/ipc_mock.h"
 #include "protocol/commands.pb.h"
 #include "session/key_info_util.h"
+#include "testing/gmock.h"
 #include "testing/gunit.h"
 #include "testing/mozctest.h"
 #include "win32/base/input_state.h"
@@ -2840,8 +2841,8 @@ TEST_F(KeyEventHandlerTest, KanjiKeyIssue7970379) {
   }
 }
 
-// Ctrl + right Win turns the IME on, and Ctrl + left Win turns it off.
-TEST_F(KeyEventHandlerTest, CtrlWinTurnsImeOnAndOff) {
+// The keymap decides what Ctrl + Win does.
+TEST_F(KeyEventHandlerTest, CtrlWinIsSentToServer) {
   constexpr BYTE kPressed = 0x80;
 
   Output mock_output;
@@ -2867,7 +2868,8 @@ TEST_F(KeyEventHandlerTest, CtrlWinTurnsImeOnAndOff) {
     commands::Input input;
     EXPECT_TRUE(mock.GetGeneratedRequest(&input));
     EXPECT_EQ(input.type(), commands::Input::SEND_KEY);
-    EXPECT_EQ(input.key().modifier_keys_size(), 0);
+    EXPECT_THAT(input.key().modifier_keys(),
+                ::testing::ElementsAre(commands::KeyEvent::CTRL));
     return input.key().special_key();
   };
 
@@ -2877,12 +2879,12 @@ TEST_F(KeyEventHandlerTest, CtrlWinTurnsImeOnAndOff) {
   KeyEventHandlerResult result = press(VK_RWIN, false, ctrl);
   EXPECT_TRUE(result.should_be_eaten);
   EXPECT_TRUE(result.should_be_sent_to_server);
-  EXPECT_EQ(sent_key(), commands::KeyEvent::ON);
+  EXPECT_EQ(sent_key(), commands::KeyEvent::RIGHT_WIN);
 
   result = press(VK_LWIN, true, ctrl);
   EXPECT_TRUE(result.should_be_eaten);
   EXPECT_TRUE(result.should_be_sent_to_server);
-  EXPECT_EQ(sent_key(), commands::KeyEvent::OFF);
+  EXPECT_EQ(sent_key(), commands::KeyEvent::LEFT_WIN);
 
   // Nothing changes when the IME is already off.
   EXPECT_FALSE(press(VK_LWIN, false, ctrl).should_be_sent_to_server);

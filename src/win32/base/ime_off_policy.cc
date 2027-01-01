@@ -29,10 +29,13 @@
 
 #include "win32/base/ime_off_policy.h"
 
+#include <cstddef>
 #include <string>
 
 #include "absl/algorithm/container.h"
 #include "absl/strings/match.h"
+#include "absl/strings/str_cat.h"
+#include "absl/strings/string_view.h"
 #include "absl/types/span.h"
 
 namespace mozc {
@@ -50,6 +53,24 @@ bool ShouldTurnOffIme(const FocusedField& field,
   // that it comes with the URL of the page.
   return absl::EqualsIgnoreCase(field.process_name, "chrome.exe") &&
          field.is_search_field && !field.has_page_url;
+}
+
+std::string ToProcessName(absl::string_view typed) {
+  // "Copy as path" of Windows adds the quotation marks.
+  constexpr absl::string_view kIgnored = " \"";
+  const size_t begin = typed.find_first_not_of(kIgnored);
+  if (begin == absl::string_view::npos) {
+    return "";
+  }
+  typed = typed.substr(begin, typed.find_last_not_of(kIgnored) + 1 - begin);
+  if (const size_t separator = typed.find_last_of("/\\");
+      separator != absl::string_view::npos) {
+    typed.remove_prefix(separator + 1);
+  }
+  if (typed.empty() || absl::EndsWithIgnoreCase(typed, ".exe")) {
+    return std::string(typed);
+  }
+  return absl::StrCat(typed, ".exe");
 }
 
 }  // namespace win32

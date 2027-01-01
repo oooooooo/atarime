@@ -53,6 +53,10 @@ struct FocusedField {
 bool ShouldTurnOffIme(const FocusedField& field,
                       absl::Span<const std::string> ime_off_apps);
 
+// Returns the executable name for what the user typed, which can have a
+// directory or lack ".exe". Returns an empty string if there is no name.
+std::string ToProcessName(absl::string_view typed);
+
 }  // namespace win32
 }  // namespace mozc
 

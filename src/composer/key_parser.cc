@@ -168,6 +168,9 @@ constexpr auto kSpecialKeyMap =
 
         {"imeaction", KeyEvent::IME_ACTION},
 
+        {"leftwin", KeyEvent::LEFT_WIN},
+        {"rightwin", KeyEvent::RIGHT_WIN},
+
         // Meant to be used for any other special keys.
         {"undefinedkey", KeyEvent::UNDEFINED_KEY},
     });

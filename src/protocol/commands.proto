@@ -152,7 +152,11 @@ message KeyEvent {
     // The actual content is in key_string.
     IME_ACTION = 77;
 
-    NUM_SPECIALKEYS = 78;
+    // Win keys. Sent only with Ctrl, because Windows uses the others.
+    LEFT_WIN = 78;
+    RIGHT_WIN = 79;
+
+    NUM_SPECIALKEYS = 80;
   }
 
   // CTRL, ALT and SHIFT cover both LEFT and RIGHT keys.  If the

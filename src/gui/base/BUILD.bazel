@@ -131,6 +131,7 @@ mozc_cc_library(
     tags = MOZC_TAGS.WIN_ONLY,
     target_compatible_with = ["@platforms//os:windows"],
     deps = [
+        "//base:file_util",
         "//base:system_util",
         "//base/win32:com",
         "//base/win32:hresult",

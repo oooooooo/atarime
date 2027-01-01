@@ -260,11 +260,6 @@
         <translation>カーソル周辺に入力モードを表示する</translation>
     </message>
     <message>
-        <location filename="config_dialog.ui" line="822"/>
-        <source>Turn off IME in these applications, separated by ; (from new applications)</source>
-        <translation>IME を OFF にするアプリ（; で区切る。新しく起動したアプリから有効）</translation>
-    </message>
-    <message>
         <location filename="config_dialog.ui" line="809"/>
         <source>Suggest</source>
         <translation>サジェスト</translation>
@@ -380,6 +375,56 @@
         <location filename="config_dialog.ui" line="1775"/>
         <source>Reset to defaults</source>
         <translation>初期値に戻す</translation>
+    </message>
+    <message>
+        <location filename="config_dialog.ui"/>
+        <source>Insert a halfwidth space between English and Japanese</source>
+        <translation>英語と日本語の間に半角空白を 1 つ入れる</translation>
+    </message>
+    <message>
+        <location filename="config_dialog.ui"/>
+        <source>IME On/Off</source>
+        <translation>IME オン/オフ</translation>
+    </message>
+    <message>
+        <location filename="config_dialog.ui"/>
+        <source>Applications that turn off the IME automatically</source>
+        <translation>IME を自動でオフにするアプリ</translation>
+    </message>
+    <message>
+        <location filename="config_dialog.ui"/>
+        <source>Address bar of Chrome always turns off the IME. Changes are applied to applications started after this.</source>
+        <translation>Chrome のアドレスバーでは、登録しなくてもオフになります。変更は、このあと起動したアプリから有効になります。</translation>
+    </message>
+    <message>
+        <location filename="config_dialog.ui"/>
+        <source>Keys that turn on or off the IME</source>
+        <translation>IME をオン/オフするキー</translation>
+    </message>
+    <message>
+        <location filename="config_dialog.ui"/>
+        <source>Changes are applied to applications started after this, and the keymap style becomes &quot;Custom keymap&quot;.</source>
+        <translation>変更は、このあと起動したアプリから有効になります。変更すると、「一般」タブのキー設定は「カスタム」になります。</translation>
+    </message>
+    <message>
+        <location filename="config_dialog.ui"/>
+        <source>Add...</source>
+        <translation>追加...</translation>
+    </message>
+    <message>
+        <location filename="config_dialog.ui"/>
+        <source>Remove</source>
+        <translation>削除</translation>
+    </message>
+    <message>
+        <location filename="config_dialog.ui"/>
+        <source>Key</source>
+        <translation>キー</translation>
+    </message>
+    <message>
+        <location filename="config_dialog.ui"/>
+        <source>Action</source>
+        <translation>動作</translation>
     </message>
 </context>
 <context>
@@ -718,6 +763,76 @@
         <location filename="config_dialog.cc" line="201"/>
         <source>Apply</source>
         <translation>適用</translation>
+    </message>
+    <message>
+        <location filename="config_dialog.cc"/>
+        <source>Choose a running application, or type the name of its .exe file.</source>
+        <translation>起動中のアプリを選ぶか、アプリの .exe ファイルの名前を入力してください。</translation>
+    </message>
+    <message>
+        <location filename="config_dialog.cc"/>
+        <source>Switch on and off</source>
+        <translation>オン/オフを切り替える</translation>
+    </message>
+    <message>
+        <location filename="config_dialog.cc"/>
+        <source>Turn on</source>
+        <translation>オンにする</translation>
+    </message>
+    <message>
+        <location filename="config_dialog.cc"/>
+        <source>Turn off</source>
+        <translation>オフにする</translation>
+    </message>
+    <message>
+        <location filename="config_dialog.cc"/>
+        <source>This key has another function while typing. Do you want to replace it?</source>
+        <translation>このキーには、文字の入力中に使う別の機能があります。置き換えますか？</translation>
+    </message>
+    <message>
+        <location filename="config_dialog.cc"/>
+        <source>The function of this key cannot be changed.</source>
+        <translation>このキーの機能は変えられません。</translation>
+    </message>
+    <message>
+        <location filename="config_dialog.cc"/>
+        <source>The custom keymap that you saved before will be replaced with the current keymap and this change. Do you want to continue?</source>
+        <translation>以前に保存したカスタムのキー設定は、いま選んでいるキー設定に今回の変更を加えたものに置き換わります。続けますか？</translation>
+    </message>
+    <message>
+        <location filename="config_dialog.cc"/>
+        <source>LeftWin</source>
+        <translation>左 Win</translation>
+    </message>
+    <message>
+        <location filename="config_dialog.cc"/>
+        <source>RightWin</source>
+        <translation>右 Win</translation>
+    </message>
+    <message>
+        <location filename="config_dialog.cc"/>
+        <source>Hankaku/Zenkaku</source>
+        <translation>半角/全角</translation>
+    </message>
+    <message>
+        <location filename="config_dialog.cc"/>
+        <source>Henkan</source>
+        <translation>変換</translation>
+    </message>
+    <message>
+        <location filename="config_dialog.cc"/>
+        <source>Muhenkan</source>
+        <translation>無変換</translation>
+    </message>
+    <message>
+        <location filename="config_dialog.cc"/>
+        <source>Hiragana</source>
+        <translation>ひらがな</translation>
+    </message>
+    <message>
+        <location filename="config_dialog.cc"/>
+        <source>Eisu</source>
+        <translation>英数</translation>
     </message>
 </context>
 <context>

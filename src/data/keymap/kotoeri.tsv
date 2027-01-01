@@ -3,6 +3,8 @@ Composition	Backspace	Backspace
 Composition	Ctrl ;	DisplayAsHalfWidth
 Composition	Ctrl :	DisplayAsHalfAlphanumeric
 Composition	Ctrl '	DisplayAsHalfAlphanumeric
+Composition	Ctrl LeftWin	IMEOff
+Composition	Ctrl RightWin	IMEOn
 Composition	Ctrl a	MoveCursorToBeginning
 Composition	Ctrl b	MoveCursorLeft
 Composition	Ctrl d	Delete
@@ -57,6 +59,8 @@ Conversion	Backspace	Cancel
 Conversion	Ctrl ;	DisplayAsHalfWidth
 Conversion	Ctrl :	DisplayAsHalfAlphanumeric
 Conversion	Ctrl '	DisplayAsHalfAlphanumeric
+Conversion	Ctrl LeftWin	IMEOff
+Conversion	Ctrl RightWin	IMEOn
 Conversion	Ctrl a	SegmentFocusFirst
 Conversion	Ctrl b	SegmentFocusLeft
 Conversion	Ctrl d	SegmentFocusRight
@@ -121,12 +125,15 @@ Conversion	Up	ConvertPrev
 Conversion	VirtualLeft	SegmentWidthShrink
 Conversion	VirtualRight	SegmentWidthExpand
 Conversion	VirtualEnter	CommitOnlyFirstSegment
+DirectInput	Ctrl RightWin	IMEOn
 DirectInput	Ctrl Shift r	Reconvert
 DirectInput	Hankaku/Zenkaku	IMEOn
 DirectInput	Kanji	IMEOn
 DirectInput	ON	IMEOn
 Precomposition	Backspace	Revert
 Precomposition	Ctrl Backspace	Undo
+Precomposition	Ctrl LeftWin	IMEOff
+Precomposition	Ctrl RightWin	IMEOn
 Precomposition	Ctrl Shift r	Reconvert
 Precomposition	Eisu	ToggleAlphanumericMode
 Precomposition	Hankaku/Zenkaku	IMEOff

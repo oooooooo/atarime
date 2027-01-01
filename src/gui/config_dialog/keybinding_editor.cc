@@ -149,6 +149,9 @@ constexpr auto kWinVirtualKeyModifierNonRequiredTable = CreateFlatMap<
     // Those variables may not be declared yet in sone build environments.
     {0x16, "ON"},   // 0x16 = VK_IME_ON
     {0x1A, "OFF"},  // 0x1A = VK_IME_OFF
+
+    {VK_LWIN, "LeftWin"},
+    {VK_RWIN, "RightWin"},
 });
 #endif  // _WIN32
 
@@ -294,6 +297,12 @@ KeyBindingFilter::KeyState KeyBindingFilter::Encode(QString *result) const {
   // cannot co-exist
   if (!modifier_required_key_.isEmpty() &&
       !modifier_non_required_key_.isEmpty()) {
+    result_state = KeyBindingFilter::DENY_KEY;
+  }
+
+  // Windows uses the Win keys without Ctrl, or with more modifiers.
+  if (modifier_non_required_key_.endsWith(QLatin1String("Win")) &&
+      (!ctrl_pressed_ || shift_pressed_ || alt_pressed_)) {
     result_state = KeyBindingFilter::DENY_KEY;
   }
 
