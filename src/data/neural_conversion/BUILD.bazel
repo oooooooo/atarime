@@ -58,6 +58,18 @@ _LINUX_FILES = {
     "libllama.so": "libllama.so.1.2.0",
 } | {"libggml-cpu-%s.so" % cpu: "libggml-cpu-%s.so" % cpu for cpu in _CPUS}
 
+# For Apple silicon and macOS 13.3 or later. The usual conversion is used on the
+# others. libggml needs all of its backends, even the unused ones.
+_MACOS_FILES = {
+    "libggml-base.1.dylib": "libggml-base.1.3.0.dylib",
+    "libggml-blas.1.dylib": "libggml-blas.1.3.0.dylib",
+    "libggml-cpu.1.dylib": "libggml-cpu.1.3.0.dylib",
+    "libggml-metal.1.dylib": "libggml-metal.1.3.0.dylib",
+    "libggml-rpc.1.dylib": "libggml-rpc.1.3.0.dylib",
+    "libggml.1.dylib": "libggml.1.3.0.dylib",
+    "libllama.1.dylib": "libllama.1.2.0.dylib",
+}
+
 _WINDOWS_FILES = {
     name: name
     for name in [
@@ -71,19 +83,15 @@ _WINDOWS_FILES = {
 [
     copy_file(
         name = "copy_" + name,
-        src = "@llama_cpp_linux//:" + src,
+        src = "@llama_cpp_%s//:%s" % (os, src),
         out = name,
     )
-    for name, src in _LINUX_FILES.items()
-]
-
-[
-    copy_file(
-        name = "copy_" + name,
-        src = "@llama_cpp_win//:" + src,
-        out = name,
-    )
-    for name, src in _WINDOWS_FILES.items()
+    for os, files in {
+        "linux": _LINUX_FILES,
+        "macos": _MACOS_FILES,
+        "win": _WINDOWS_FILES,
+    }.items()
+    for name, src in files.items()
 ]
 
 copy_file(
@@ -97,11 +105,13 @@ filegroup(
     name = "neural_conversion",
     srcs = [":zenz-v3.1-small.gguf"] + select({
         "@platforms//os:linux": [":" + name for name in _LINUX_FILES],
+        "@platforms//os:macos": [":" + name for name in _MACOS_FILES],
         "@platforms//os:windows": [":" + name for name in _WINDOWS_FILES],
         "//conditions:default": [],
     }),
     visibility = [
         "//converter:__pkg__",
+        "//mac:__pkg__",
         "//win32/installer:__pkg__",
     ],
 )

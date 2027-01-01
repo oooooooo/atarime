@@ -12,7 +12,8 @@ Atarime は、日本語と英語の間で Space を押すだけで、IME を切�
 `kyouha` Space `github` Space `ni` Space `push` Space `suru` Space
 → 今日は GitHub に push する
 
-64 ビット版 Windows で動きます。macOS にも対応する予定です。
+64 ビット版 Windows で動きます。
+Apple シリコンの Mac 版もありますが、開発中です。
 [Mozc](https://github.com/google/mozc) から派生しました。
 
 ## 特徴
@@ -56,10 +57,12 @@ IME のオンとオフ：
 
 その他：
 
-* Mozc の更新を取り込みやすくするため、フォルダ・ファイル・識別子の名前は
-  Mozc のままです。
+* Mozc の更新を取り込みやすくするため、Windows 版のフォルダ・ファイル・識別子の
+  名前は Mozc のままです。
 
 ## インストール
+
+### Windows
 
 Windows 10 バージョン 1809 以降と、管理者の権限が必要です。
 
@@ -68,6 +71,17 @@ Windows 10 バージョン 1809 以降と、管理者の権限が必要です。
    まだない場合は、[ビルド](#ビルド)してください。
 2. `Atarime64.msi` を開き、Windows が変更の許可を求めたら許可します。
 
+### Mac
+
+Apple シリコンの Mac と、macOS 12 以降が必要です。
+Mozc とは別のアプリとしてインストールされます。
+
+1. [Releases](https://github.com/oooooooo/atarime/releases) から
+   `Atarime_arm64.pkg` をダウンロードして開きます。
+2. Apple の公証を受けていないので、macOS が開くのを止めたら、
+   [Apple の手順](https://support.apple.com/ja-jp/102445)に従って開きます。
+3. インストールが終わったら、ログアウトしてログインし直します。
+
 ## ビルド
 
 [Mozc を Windows でビルドする手順](docs/build_mozc_in_windows.md)（英語）に従います。
@@ -75,8 +89,9 @@ Windows 10 バージョン 1809 以降と、管理者の権限が必要です。
 `https://github.com/oooooooo/atarime.git` を clone してください。
 `src/bazel-bin/win32/installer/Atarime64.msi` ができます。
 
-このリポジトリの[ワークフロー](.github/workflows/windows.yaml)がビルドとテストをするのは、
-Windows の x64 版だけです。
+このリポジトリのワークフローがビルドとテストをするのは、
+[Windows の x64 版](.github/workflows/windows.yaml)と、
+[Mac の Apple シリコン版](.github/workflows/macos.yaml)だけです。
 
 ## C++ の検査
 

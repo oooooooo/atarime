@@ -530,6 +530,13 @@ class RendererLauncherTest : public ::testing::Test {
     NamedEventNotifier(service_name_).Notify();
   }
 
+  void SetUp() override {
+#ifdef __APPLE__
+    GTEST_SKIP() << "launchd starts only the installed renderer, so it cannot "
+                    "start the fake one.";
+#endif  // __APPLE__
+  }
+
   // Shows candidates while the renderer cannot be connected.
   void ShowCandidates() {
     commands::RendererCommand command;

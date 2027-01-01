@@ -54,6 +54,7 @@ load(
     "//:config.bzl",
     "BAZEL_TOOLS_PREFIX",
     "BRANDING",
+    "MACOS_APP_NAME",
     "MACOS_BUNDLE_ID_PREFIX",
     "MACOS_MIN_OS_VER",
 )
@@ -632,7 +633,7 @@ def mozc_infoplist(name, srcs = [], outs = []):
         },
         args = [
             "--branding",
-            BRANDING,
+            MACOS_APP_NAME,
         ],
         outs = {
             "--output": outs[0],
@@ -651,7 +652,7 @@ def mozc_infoplist_strings(name, srcs = [], outs = []):
         },
         args = [
             "--branding",
-            BRANDING,
+            MACOS_APP_NAME,
         ],
         tool = "//build_tools:tweak_info_plist_strings",
     )

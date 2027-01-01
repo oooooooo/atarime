@@ -59,6 +59,8 @@ using ::testing::Optional;
 using ::testing::Return;
 using ::testing::StrEq;
 
+// Learned words are saved when a test ends. With the same user profile, the
+// next test could load them.
 class TypingCorrectorTest : public testing::TestWithTempUserProfile {
  protected:
   void SetUp() override {
@@ -325,7 +327,10 @@ TEST_F(TypingCorrectorTest, KeepsTooLongInput) {
   EXPECT_EQ(Correct(romaji, key), std::nullopt);
 }
 
-TEST(TypingCorrectorUserDictionaryTest, DoesNotUseSuppressedHistory) {
+class TypingCorrectorUserDictionaryTest
+    : public testing::TestWithTempUserProfile {};
+
+TEST_F(TypingCorrectorUserDictionaryTest, DoesNotUseSuppressedHistory) {
   auto user_dictionary = std::make_unique<dictionary::MockUserDictionary>();
   EXPECT_CALL(*user_dictionary, LookupPrefix(_, _)).Times(AnyNumber());
   EXPECT_CALL(*user_dictionary, IsSuppressedEntry(_, _))
@@ -349,7 +354,7 @@ TEST(TypingCorrectorUserDictionaryTest, DoesNotUseSuppressedHistory) {
             "herdrをつかう");
 }
 
-TEST(TypingCorrectorUserDictionaryTest, UsesWordsAllowedByOptions) {
+TEST_F(TypingCorrectorUserDictionaryTest, UsesWordsAllowedByOptions) {
   // The typed reading is a word in the user dictionary.
   constexpr absl::string_view kKey = "ありがおつ";
   auto user_dictionary = std::make_unique<dictionary::MockUserDictionary>();

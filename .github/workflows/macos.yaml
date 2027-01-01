@@ -1,0 +1,220 @@
+name: CI for macOS
+# https://github.com/google/mozc/blob/master/docs/build_mozc_in_osx.md
+
+# Run on push to a branch, from release.yaml, or manually from the Actions tab.
+# Only Apple silicon is supported.
+on:
+  push:
+    branches:
+      - '**'
+    paths-ignore:
+      - '**.md'
+  workflow_call:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# Prevent previous workflows from running. github.workflow is not used, because it
+# is the same for all the workflows that release.yaml calls.
+concurrency:
+  group: macos-${{ github.head_ref || github.ref }}
+  cancel-in-progress: true
+
+# Only main saves the large caches. The other branches read them, so that they do
+# not fill the storage of caches, which GitHub limits for the whole repository.
+# A saved cache cannot be replaced. After a failure, the Bazel caches may be
+# incomplete, so they are saved with the run ID added to their keys.
+# The Bazel disk caches are saved for each commit, so that a change of a file that
+# many others include does not slow down all the later runs. GitHub deletes the
+# caches that have not been used for the longest time.
+jobs:
+  build_arm64:
+    # https://github.com/actions/runner-images/blob/main/images/macos/macos-26-arm64-Readme.md
+    runs-on: macos-26
+    timeout-minutes: 120
+
+    steps:
+      - name: checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          submodules: false
+          persist-credentials: false
+
+      - name: Try to restore update_deps cache
+        id: deps-cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9  # v6.1.0
+        with:
+          path: src/third_party_cache
+          key: update_deps-${{ runner.os }}-${{ hashFiles('src/build_tools/update_deps.py') }}
+
+      - name: Install dependencies
+        working-directory: ./src
+        # This command uses src/third_party_cache as the download cache.
+        run: |
+          python3 build_tools/update_deps.py
+
+      - name: Save update_deps cache
+        if: github.ref == 'refs/heads/main' && steps.deps-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9  # v6.1.0
+        with:
+          path: src/third_party_cache
+          key: ${{ steps.deps-cache.outputs.cache-primary-key }}
+
+      - name: Try to restore Qt cache
+        id: qt-cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9  # v6.1.0
+        with:
+          path: src/third_party/qt
+          key: qt-macos-26-arm64-${{ hashFiles('src/build_tools/build_qt.py', 'src/build_tools/update_deps.py') }}
+
+      - name: Build Qt
+        if: steps.qt-cache.outputs.cache-hit != 'true'
+        working-directory: ./src
+        run: |
+          python3 build_tools/build_qt.py --release --confirm_license --macos_cpus=arm64
+
+      - name: Try to restore Bazel repository cache
+        id: repo-cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9  # v6.1.0
+        with:
+          path: ${{ runner.temp }}/bazel_repo_cache
+          key: bazel-repo-macos-26-build-${{ hashFiles('src/MODULE.bazel') }}
+          restore-keys: bazel-repo-macos-26-build-
+
+      - name: Try to restore Bazel disk cache
+        id: disk-cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9  # v6.1.0
+        with:
+          path: ${{ runner.temp }}/bazel_disk_cache
+          key: bazel-disk-macos-26-build_arm64-${{ github.sha }}
+          restore-keys: bazel-disk-macos-26-build_arm64-
+
+      - name: bazel build
+        working-directory: ./src
+        run: |
+          bazelisk build package --macos_cpus=arm64 --config release_build \
+            --disk_cache="${RUNNER_TEMP}/bazel_disk_cache" \
+            --repository_cache="${RUNNER_TEMP}/bazel_repo_cache" \
+            --modify_execution_info=CppLink=+no-cache
+
+      - name: Save Bazel repository cache
+        if: always() && github.ref == 'refs/heads/main' && steps.repo-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9  # v6.1.0
+        with:
+          path: ${{ runner.temp }}/bazel_repo_cache
+          key: ${{ steps.repo-cache.outputs.cache-primary-key }}${{ job.status != 'success' && format('-{0}', github.run_id) || '' }}
+
+      - name: Delete unused entries of the Bazel disk cache
+        shell: bash
+        # Bazel updates the time of the entries that it uses. The time limit of this
+        # job is 120 minutes, so older entries were not used by this job.
+        # Not done after a failure, because the job may have stopped before using them.
+        run: |
+          find "${RUNNER_TEMP}/bazel_disk_cache" -type f -mmin +120 -print -delete | wc -l
+
+      - name: Save Bazel disk cache
+        if: always() && github.ref == 'refs/heads/main' && steps.disk-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9  # v6.1.0
+        with:
+          path: ${{ runner.temp }}/bazel_disk_cache
+          key: ${{ steps.disk-cache.outputs.cache-primary-key }}${{ job.status != 'success' && format('-{0}', github.run_id) || '' }}
+
+      - name: upload artifacts
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a  # v7.0.1
+        with:
+          name: Atarime_arm64.pkg
+          path: src/bazel-bin/mac/Atarime.pkg
+          if-no-files-found: warn
+
+  test:
+    # https://github.com/actions/runner-images/blob/main/images/macos/macos-26-arm64-Readme.md
+    runs-on: macos-26
+    timeout-minutes: 120
+
+    steps:
+      - name: checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          submodules: false
+          persist-credentials: false
+
+      - name: Try to restore update_deps cache
+        id: deps-cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9  # v6.1.0
+        with:
+          path: src/third_party_cache
+          key: update_deps-${{ runner.os }}-${{ hashFiles('src/build_tools/update_deps.py') }}
+
+      - name: Install dependencies
+        working-directory: ./src
+        # This command uses src/third_party_cache as the download cache.
+        run: |
+          python3 build_tools/update_deps.py
+
+      - name: Save update_deps cache
+        if: github.ref == 'refs/heads/main' && steps.deps-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9  # v6.1.0
+        with:
+          path: src/third_party_cache
+          key: ${{ steps.deps-cache.outputs.cache-primary-key }}
+
+      - name: Try to restore Bazel repository cache
+        id: repo-cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9  # v6.1.0
+        with:
+          path: ${{ runner.temp }}/bazel_repo_cache
+          key: bazel-repo-macos-26-test-${{ hashFiles('src/MODULE.bazel') }}
+          restore-keys: bazel-repo-macos-26-test-
+
+      - name: Try to restore Bazel disk cache
+        id: disk-cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9  # v6.1.0
+        with:
+          path: ${{ runner.temp }}/bazel_disk_cache
+          key: bazel-disk-macos-26-test-${{ github.sha }}
+          restore-keys: bazel-disk-macos-26-test-
+
+      - name: bazel test
+        working-directory: ./src
+        run: |
+          bazelisk test ... -c dbg --build_tests_only --keep_going --build_event_json_file=bep.jsonl \
+            --disk_cache="${RUNNER_TEMP}/bazel_disk_cache" \
+            --repository_cache="${RUNNER_TEMP}/bazel_repo_cache" \
+            --modify_execution_info=CppLink=+no-cache
+
+      - name: Save Bazel repository cache
+        if: always() && github.ref == 'refs/heads/main' && steps.repo-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9  # v6.1.0
+        with:
+          path: ${{ runner.temp }}/bazel_repo_cache
+          key: ${{ steps.repo-cache.outputs.cache-primary-key }}${{ job.status != 'success' && format('-{0}', github.run_id) || '' }}
+
+      - name: Delete unused entries of the Bazel disk cache
+        shell: bash
+        # Bazel updates the time of the entries that it uses. The time limit of this
+        # job is 120 minutes, so older entries were not used by this job.
+        # Not done after a failure, because the job may have stopped before using them.
+        run: |
+          find "${RUNNER_TEMP}/bazel_disk_cache" -type f -mmin +120 -print -delete | wc -l
+
+      - name: Save Bazel disk cache
+        if: always() && github.ref == 'refs/heads/main' && steps.disk-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9  # v6.1.0
+        with:
+          path: ${{ runner.temp }}/bazel_disk_cache
+          key: ${{ steps.disk-cache.outputs.cache-primary-key }}${{ job.status != 'success' && format('-{0}', github.run_id) || '' }}
+
+      - name: Collect failing test logs
+        if: failure()
+        working-directory: ./src
+        run: |
+          python3 build_tools/collect_test_logs.py --bep bep.jsonl --out "${GITHUB_WORKSPACE}/test_logs"
+
+      - name: Upload failing test logs
+        if: failure()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a  # v7.0.1
+        with:
+          name: test-logs-${{ runner.os }}
+          path: test_logs
+          if-no-files-found: ignore
