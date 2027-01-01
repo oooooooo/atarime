@@ -89,6 +89,14 @@ Mozc から変えた行だけを、コミットしていない変更も含めて
 * clang-tidy：バグになりやすい書き方を表示します。
   Linux でコンパイルできない `src/win32` と `src/gui` は対象外です。
 
+ASan と UBSan は、テストの実行中にメモリの誤りと未定義の動作を見つけます。
+Linux で、`src` から、調べるテストを指定して実行します。
+メモリを多く使うので、`--jobs` で同時に動く数を抑えます。
+
+```sh
+bazelisk test --config=sanitizer --jobs=3 //session:session_test
+```
+
 ## GitHub での検査
 
 push すると、次の検査が動きます。

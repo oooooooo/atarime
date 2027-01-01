@@ -96,3 +96,14 @@ test:android_env  --test_tag_filters=-noandroid
 
 ## SFrame relocation errors workaround for GCC 15+ and LLD 19+
 build:no_sframe --copt="-Wa,--gsframe=no" --host_copt="-Wa,--gsframe=no"
+
+## ASan and UBSan, which find memory errors and undefined behavior (Linux only)
+build:sanitizer --copt=-fsanitize=address,undefined --linkopt=-fsanitize=address,undefined
+build:sanitizer --copt=-fno-sanitize-recover=undefined
+build:sanitizer --copt=-fno-omit-frame-pointer --copt=-g1 --copt=-O1
+# GCC cannot compile Abseil with the checks of null. ASan still finds the use of
+# null pointers.
+build:sanitizer --copt=-fno-sanitize=null,nonnull-attribute,returns-nonnull-attribute
+# The check of vptr needs the type information of every linked library.
+build:sanitizer --copt=-fno-sanitize=vptr
+test:sanitizer --test_env=UBSAN_OPTIONS=print_stacktrace=1
