@@ -24,6 +24,9 @@ concurrency:
 # not fill the storage of caches, which GitHub limits for the whole repository.
 # A saved cache cannot be replaced. After a failure, the Bazel caches may be
 # incomplete, so they are saved with the run ID added to their keys.
+# The Bazel disk caches are saved for each commit, so that a change of a file that
+# many others include does not slow down all the later runs. GitHub deletes the
+# caches that have not been used for the longest time.
 jobs:
   build_on_x64:
     # https://github.com/actions/runner-images/blob/main/images/windows/Windows2025-Readme.md
@@ -120,7 +123,7 @@ jobs:
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9  # v6.1.0
         with:
           path: ${{ runner.temp }}/bazel_disk_cache
-          key: bazel-disk-windows-2025-build_x64-${{ hashFiles('src/MODULE.bazel', 'src/.bazelrc', 'src/build_tools/build_qt.py', 'src/build_tools/update_deps.py') }}
+          key: bazel-disk-windows-2025-build_x64-${{ github.sha }}
           restore-keys: bazel-disk-windows-2025-build_x64-
 
       - name: build artifacts
@@ -140,6 +143,14 @@ jobs:
         with:
           path: ${{ runner.temp }}/bazel_repo_cache
           key: ${{ steps.repo-cache.outputs.cache-primary-key }}${{ job.status != 'success' && format('-{0}', github.run_id) || '' }}
+
+      - name: Delete unused entries of the Bazel disk cache
+        shell: bash
+        # Bazel updates the time of the entries that it uses. The time limit of this
+        # job is 120 minutes, so older entries were not used by this job.
+        # Not done after a failure, because the job may have stopped before using them.
+        run: |
+          find "${RUNNER_TEMP}/bazel_disk_cache" -type f -mmin +120 -print -delete | wc -l
 
       - name: Save Bazel disk cache
         if: always() && github.ref == 'refs/heads/main' && steps.disk-cache.outputs.cache-hit != 'true'
@@ -228,7 +239,7 @@ jobs:
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9  # v6.1.0
         with:
           path: ${{ runner.temp }}/bazel_disk_cache
-          key: bazel-disk-windows-2025-test-${{ hashFiles('src/MODULE.bazel', 'src/.bazelrc', 'src/build_tools/update_deps.py') }}
+          key: bazel-disk-windows-2025-test-${{ github.sha }}
           restore-keys: bazel-disk-windows-2025-test-
 
       - name: runtests
@@ -248,6 +259,14 @@ jobs:
         with:
           path: ${{ runner.temp }}/bazel_repo_cache
           key: ${{ steps.repo-cache.outputs.cache-primary-key }}${{ job.status != 'success' && format('-{0}', github.run_id) || '' }}
+
+      - name: Delete unused entries of the Bazel disk cache
+        shell: bash
+        # Bazel updates the time of the entries that it uses. The time limit of this
+        # job is 120 minutes, so older entries were not used by this job.
+        # Not done after a failure, because the job may have stopped before using them.
+        run: |
+          find "${RUNNER_TEMP}/bazel_disk_cache" -type f -mmin +120 -print -delete | wc -l
 
       - name: Save Bazel disk cache
         if: always() && github.ref == 'refs/heads/main' && steps.disk-cache.outputs.cache-hit != 'true'
