@@ -3234,6 +3234,36 @@ TEST_F(SessionTest, NeuralConversionWithOtherSegmentsCanBeResized) {
   EXPECT_GT(command.output().preedit().segment_size(), 1);
 }
 
+TEST_F(SessionTest, LettersTypeNextTextWhileCandidatesAreShownByDefault) {
+  Session session(*engine_);
+  InitSessionToPrecomposition(&session);
+  commands::Command command;
+  InsertCharacterChars("watashi", &session, &command);
+  SendSpecialKey(commands::KeyEvent::SPACE, &session, &command);
+  SendSpecialKey(commands::KeyEvent::SPACE, &session, &command);
+  ASSERT_TRUE(command.output().has_candidate_window());
+  const std::string selected = GetComposition(command);
+
+  SendKey("a", &session, &command);
+  EXPECT_RESULT(selected, command);
+  InsertCharacterChars("sita", &session, &command);
+  EXPECT_PREEDIT("あした", command);
+}
+
+TEST_F(SessionTest, NumbersSelectCandidatesByDefault) {
+  Session session(*engine_);
+  InitSessionToPrecomposition(&session);
+  commands::Command command;
+  InsertCharacterChars("ka", &session, &command);
+  SendSpecialKey(commands::KeyEvent::SPACE, &session, &command);
+  SendSpecialKey(commands::KeyEvent::SPACE, &session, &command);
+  const commands::CandidateWindow page = command.output().candidate_window();
+  ASSERT_EQ(page.candidate_size(), 9);
+
+  SendKey("9", &session, &command);
+  EXPECT_PREEDIT(page.candidate(8).value(), command);
+}
+
 class SelectCandidateWithAsdfhjklTest : public SessionTest {
  protected:
   void SetUp() override {

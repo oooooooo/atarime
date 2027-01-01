@@ -6,15 +6,23 @@
 
 自分用です。GitHub Actions を無料で使うために公開しています。
 
-Atarime は、64 ビット版 Windows 用の日本語入力ソフト（IME）です。
+Atarime は、日本語と英語の間で Space を押すだけで、IME を切り替えずに
+両方を入力できる日本語入力ソフト（IME）です。
+
+`kyouha` Space `github` Space `ni` Space `push` Space `suru` Space
+→ 今日は GitHub に push する
+
+64 ビット版 Windows で動きます。macOS にも対応する予定です。
 [Mozc](https://github.com/google/mozc) から派生しました。
 
 ## 特徴
 
 候補の選択：
 
-* ホームポジションのキーで候補を選べます。`a s d f h j k` で 1〜7 件目、
-  `la ls ld lf lh lj lk ll` で 8〜15 件目を選びます。
+* `1`〜`9` で候補を選びます。
+* プロパティで「候補選択ショートカット」を「ホームポジション」にすると、
+  `a s d f h j k` で 1〜7 件目、`la ls ld lf lh lj lk ll` で 8〜15 件目を選べます。
+  候補が出ている間は、これらの文字から次の言葉を打ち始められません。
 * 絵文字は語が 9 件並んだあとに出るので、語が絵文字に隠れません。
 
 入力：

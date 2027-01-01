@@ -310,19 +310,19 @@ TEST_F(ConfigHandlerTest, GetDefaultConfig) {
   EXPECT_EQ(output.use_emoji_conversion(), kExpectedEmojiConversion);
 }
 
-TEST_F(ConfigHandlerTest, SelectionShortcutIsAsdfhjklUntilChanged) {
+TEST_F(ConfigHandlerTest, SelectionShortcutIsNumbersUntilChanged) {
   ConfigHandler::SetConfigFileNameForTesting("memory://shortcut_test.db");
   EXPECT_EQ(ConfigHandler::GetSharedConfig()->selection_shortcut(),
-            Config::SHORTCUT_ASDFHJKL);
+            Config::SHORTCUT_123456789);
   EXPECT_EQ(ConfigHandler::DefaultConfig().selection_shortcut(),
-            Config::SHORTCUT_ASDFHJKL);
+            Config::SHORTCUT_123456789);
 
   Config config;
-  config.set_selection_shortcut(Config::SHORTCUT_123456789);
+  config.set_selection_shortcut(Config::SHORTCUT_ASDFHJKL);
   ConfigHandler::SetConfig(config);
   ConfigHandler::Reload();
   EXPECT_EQ(ConfigHandler::GetSharedConfig()->selection_shortcut(),
-            Config::SHORTCUT_123456789);
+            Config::SHORTCUT_ASDFHJKL);
 }
 
 TEST_F(ConfigHandlerTest, ImeOffAppsAreWindowsTerminalUntilChanged) {
