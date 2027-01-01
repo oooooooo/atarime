@@ -30,18 +30,23 @@
 #include "engine/engine.h"
 
 #include <memory>
+#include <optional>
 #include <string>
 #include <utility>
 
 #include "absl/log/check.h"
 #include "absl/strings/string_view.h"
 #include "base/port.h"
+#include "converter/converter_interface.h"
+#include "converter/neural_converter_interface.h"
+#include "converter/segments.h"
 #include "data_manager/data_manager.h"
 #include "data_manager/testing/test_data_manager.h"
 #include "engine/modules.h"
 #include "engine/supplemental_model_interface.h"
 #include "prediction/user_history_storage.h"
 #include "protocol/engine_builder.pb.h"
+#include "request/conversion_request.h"
 #include "testing/gmock.h"
 #include "testing/gunit.h"
 #include "testing/mozctest.h"
@@ -133,6 +138,37 @@ TEST_F(EngineTest, ReloadModulesTest) {
           .value();
 
   CHECK_OK(engine_->ReloadModules(std::move(modules)));
+}
+
+class FakeNeuralConverter : public NeuralConverterInterface {
+ public:
+  std::optional<std::string> Convert(
+      absl::string_view reading,
+      absl::string_view preceding_text) const override {
+    return "渡しの";
+  }
+};
+
+TEST_F(EngineTest, NeuralConverterIsKeptAfterReload) {
+  const auto convert = [&] {
+    const ConversionRequest request =
+        ConversionRequestBuilder()
+            .SetOptions({.use_neural_conversion = true})
+            .SetKey("わたしの")
+            .Build();
+    Segments segments;
+    EXPECT_TRUE(engine_->GetConverter()->StartConversion(request, &segments));
+    return std::string(segments.conversion_segment(0).candidate(0).value);
+  };
+
+  engine_->SetNeuralConverter(std::make_shared<FakeNeuralConverter>());
+  EngineReloadResponse response;
+  EXPECT_TRUE(engine_->SendEngineReloadRequest(mock_request_));
+  EXPECT_TRUE(engine_->MaybeReloadEngine(&response));
+  EXPECT_EQ(convert(), "渡しの");
+
+  engine_->SetNeuralConverter(nullptr);
+  EXPECT_EQ(convert(), "私の");
 }
 
 // Tests the interaction with DataLoader for successful Engine

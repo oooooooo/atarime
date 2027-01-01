@@ -402,8 +402,8 @@ TEST_F(UserSegmentHistoryRewriterTest, BasicTest) {
     rewriter->Rewrite(convreq, &segments);
 
     EXPECT_EQ(segments.segment(0).candidate(0).value, "candidate0");
-    EXPECT_FALSE(segments.segment(0).candidate(0).attributes &
-                 converter::Attribute::USER_SEGMENT_HISTORY_REWRITER);
+    EXPECT_TRUE(segments.segment(0).candidate(0).attributes &
+                converter::Attribute::USER_SEGMENT_HISTORY_REWRITER);
 
     InitSegments(&segments, 2);
     rewriter->Rewrite(convreq, &segments);
@@ -465,8 +465,8 @@ TEST_F(UserSegmentHistoryRewriterTest, BasicTest) {
     InitSegments(&segments, 1);
     rewriter->Rewrite(convreq, &segments);
     EXPECT_EQ(segments.segment(0).candidate(0).value, "candidate0");
-    EXPECT_FALSE(segments.segment(0).candidate(0).attributes &
-                 converter::Attribute::USER_SEGMENT_HISTORY_REWRITER);
+    EXPECT_TRUE(segments.segment(0).candidate(0).attributes &
+                converter::Attribute::USER_SEGMENT_HISTORY_REWRITER);
   }
 }
 

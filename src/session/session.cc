@@ -60,6 +60,7 @@
 #include "session/ime_context.h"
 #include "session/key_event_transformer.h"
 #include "session/keymap.h"
+#include "session/word_spacing.h"
 #include "transliteration/transliteration.h"
 
 namespace mozc {
@@ -1250,6 +1251,7 @@ bool Session::ConvertReverse(commands::Command* command) {
   ClearUndoContext();
   composer->InsertCharacterPreedit(reading);
   composer->set_source_text(composition);
+  *context_->mutable_client_context() = command->input().context();
   // start conversion here.
   if (!context_->mutable_converter()->Convert(*composer)) {
     LOG(ERROR) << "Failed to start conversion for reverse conversion";
@@ -1468,6 +1470,40 @@ bool Session::MaybeSelectCandidate(commands::Command* command) {
   return false;
 }
 
+bool Session::MaybeSwitchLanguage(commands::Command* command) {
+  // Ignores Caps Lock.
+  commands::KeyEvent key;
+  KeyEventUtil::NormalizeModifiers(command->input().key(), &key);
+  // In kana input, the key is "れ". Virtual keyboards also use it for kana.
+  if (key.key_code() != ';' || key.modifier_keys_size() > 0 ||
+      context_->GetConfig().preedit_method() != config::Config::ROMAN ||
+      context_->GetRequest().special_romanji_table() !=
+          commands::Request::DEFAULT_TABLE) {
+    return false;
+  }
+  const composer::Composer& composer = context_->composer();
+  const transliteration::TransliterationType mode = composer.GetInputMode();
+  const bool is_typing_english = context_->state() == ImeContext::COMPOSITION &&
+                                 (mode == transliteration::HALF_ASCII ||
+                                  mode == transliteration::FULL_ASCII);
+  const std::string typed = composer.GetRawString();
+  if (is_typing_english || !absl::c_all_of(typed, absl::ascii_isascii) ||
+      !absl::c_any_of(typed, absl::ascii_isalpha)) {
+    return false;
+  }
+
+  ConversionPreferences preferences =
+      context_->converter().conversion_preferences();
+  preferences.use_typing_correction = true;
+  preferences.use_neural_conversion = true;
+  if (!context_->mutable_converter()->SwitchLanguage(
+          composer, context_->client_context(), preferences)) {
+    return false;
+  }
+  SetSessionState(ImeContext::CONVERSION, context_.get());
+  return true;
+}
+
 void Session::set_client_capability(commands::Capability capability) {
   *context_->mutable_client_capability() = std::move(capability);
 }
@@ -1530,6 +1566,10 @@ bool Session::InsertCharacter(commands::Command* command) {
 
   // Handle shortcut keys selecting a candidate from a list.
   if (MaybeSelectCandidate(command)) {
+    Output(command);
+    return true;
+  }
+  if (MaybeSwitchLanguage(command)) {
     Output(command);
     return true;
   }
@@ -2343,6 +2383,7 @@ bool Session::Convert(commands::Command* command) {
   ConversionPreferences preferences =
       context_->converter().conversion_preferences();
   preferences.use_typing_correction = true;
+  preferences.use_neural_conversion = true;
 
   // TODO(komatsu): Make a function like ConvertOrSpace.
   // Handle a space key on the ASCII composition mode.
@@ -2363,6 +2404,8 @@ bool Session::Convert(commands::Command* command) {
           absl::c_any_of(composition, absl::ascii_isupper)) {
         ConversionPreferences english_preferences = preferences;
         english_preferences.require_typing_correction = true;
+        // Its conversion would not be used.
+        english_preferences.use_neural_conversion = false;
         if (context_->mutable_converter()->Convert(context_->composer(),
                                                    context_->client_context(),
                                                    english_preferences)) {
@@ -2744,8 +2787,28 @@ void Session::OutputFromState(commands::Command* command) {
 
 void Session::Output(commands::Command* command) {
   OutputMode(command);
-  context_->mutable_converter()->PopOutput(context_->composer(),
-                                           command->mutable_output());
+  commands::Output* output = command->mutable_output();
+  // Characters typed directly and the source text of a reconversion are already
+  // in the output. It can also be the result of an earlier call.
+  const bool has_old_result = output->has_result();
+  context_->mutable_converter()->PopOutput(context_->composer(), output);
+
+  // The application tells its text only before a composition starts, so the
+  // results are added to it for the composition that follows them.
+  std::string* preceding_text =
+      context_->mutable_client_context()->mutable_preceding_text();
+  const bool adds_spaces = context_->GetConfig().add_space_between_languages();
+  if (output->has_result() && !has_old_result) {
+    if (adds_spaces) {
+      output->mutable_result()->set_value(AddSpacesBetweenLanguages(
+          *preceding_text, output->result().value()));
+    }
+    preceding_text->append(output->result().value());
+  }
+  if (adds_spaces && context_->state() == ImeContext::CONVERSION &&
+      output->has_preedit()) {
+    AddSpacesBetweenLanguages(*preceding_text, output);
+  }
 }
 
 void Session::OutputMode(commands::Command* command) const {

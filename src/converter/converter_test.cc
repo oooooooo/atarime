@@ -59,6 +59,7 @@
 #include "converter/immutable_converter.h"
 #include "converter/immutable_converter_interface.h"
 #include "converter/inner_segment.h"
+#include "converter/neural_converter_interface.h"
 #include "converter/segments.h"
 #include "converter/segments_matchers.h"
 #include "data_manager/data_manager.h"
@@ -4299,6 +4300,211 @@ TEST_F(ConverterTest, StartPredictionRealtimeTopPreservesUserDictionary) {
   EXPECT_TRUE(top.attributes & Attribute::USER_DICTIONARY);
 }
 
+class FakeNeuralConverter : public NeuralConverterInterface {
+ public:
+  explicit FakeNeuralConverter(std::string value,
+                               std::string* last_preceding_text = nullptr)
+      : value_(std::move(value)), last_preceding_text_(last_preceding_text) {}
+
+  std::optional<std::string> Convert(
+      absl::string_view reading,
+      absl::string_view preceding_text) const override {
+    if (last_preceding_text_ != nullptr) {
+      *last_preceding_text_ = std::string(preceding_text);
+    }
+    return value_;
+  }
+
+ private:
+  const std::string value_;
+  std::string* const last_preceding_text_;
+};
+
+class ConverterNeuralConversionTest : public ConverterTest {
+ protected:
+  static void Convert(const Converter& converter, absl::string_view key,
+                      Segments* segments, bool use_neural_conversion = true) {
+    const ConversionRequest request =
+        ConversionRequestBuilder()
+            .SetOptions({.use_neural_conversion = use_neural_conversion})
+            .SetKey(key)
+            .Build();
+    ASSERT_TRUE(converter.StartConversion(request, segments));
+  }
+
+  static std::string GetFirstCandidates(const Segments& segments) {
+    std::string result;
+    for (const Segment& segment : segments.conversion_segments()) {
+      result += segment.candidate(0).value;
+    }
+    return result;
+  }
+
+  static void SetConversion(absl::string_view value, Converter* converter) {
+    converter->SetNeuralConverter(
+        std::make_unique<FakeNeuralConverter>(std::string(value)));
+  }
+
+  std::unique_ptr<Converter> CreateConverterWithRewriters() {
+    absl::StatusOr<std::unique_ptr<engine::Modules>> modules =
+        engine::Modules::Create(std::make_unique<testing::TestDataManager>());
+    CHECK_OK(modules);
+    std::unique_ptr<RewriterInterface> rewriter =
+        std::make_unique<Rewriter>(**modules);
+    return CreateConverter(*std::move(modules), std::move(rewriter),
+                           STUB_PREDICTOR);
+  }
+};
+
+TEST_F(ConverterNeuralConversionTest, ConversionIsFirstInEachSegment) {
+  std::unique_ptr<Converter> converter = CreateStubbedConverter();
+  Segments usual;
+  Convert(*converter, "わたしのなまえは", &usual);
+  ASSERT_EQ(GetFirstCandidates(usual), "私の名前は");
+  ASSERT_EQ(usual.conversion_segments_size(), 2);
+
+  SetConversion("渡しの名前は", converter.get());
+  Segments segments;
+  Convert(*converter, "わたしのなまえは", &segments);
+
+  ASSERT_EQ(segments.conversion_segments_size(), 2);
+  const Segment& first = segments.conversion_segment(0);
+  EXPECT_EQ(first.candidate(0).value, "渡しの");
+  EXPECT_EQ(first.candidate(0).key, "わたしの");
+  EXPECT_EQ(first.candidate(1).value, "私の");
+  EXPECT_EQ(segments.conversion_segment(1).candidate(0).value, "名前は");
+}
+
+TEST_F(ConverterNeuralConversionTest, IsNotUsedWithoutOption) {
+  std::unique_ptr<Converter> converter = CreateStubbedConverter();
+  SetConversion("渡しの名前は", converter.get());
+  Segments segments;
+  Convert(*converter, "わたしのなまえは", &segments, false);
+  EXPECT_EQ(GetFirstCandidates(segments), "私の名前は");
+}
+
+TEST_F(ConverterNeuralConversionTest, ConversionWithOtherReadingIsIgnored) {
+  std::unique_ptr<Converter> converter = CreateStubbedConverter();
+  SetConversion("渡しの名前はまだない", converter.get());
+  Segments segments;
+  Convert(*converter, "わたしのなまえは", &segments);
+  EXPECT_EQ(GetFirstCandidates(segments), "私の名前は");
+}
+
+TEST_F(ConverterNeuralConversionTest, ConversionWithOtherSegments) {
+  // "渡" is read as "わたしのな".
+  std::unique_ptr<Converter> converter = CreateStubbedConverter();
+  SetConversion("渡まえは", converter.get());
+  Segments segments;
+  Convert(*converter, "わたしのなまえは", &segments);
+
+  ASSERT_EQ(segments.conversion_segments_size(), 2);
+  const Candidate& candidate = segments.conversion_segment(0).candidate(0);
+  EXPECT_EQ(candidate.value, "渡まえは");
+  EXPECT_EQ(candidate.key, "わたしのなまえは");
+  EXPECT_EQ(candidate.converted_segment_count, 2);
+  EXPECT_EQ(segments.conversion_segment(0).candidate(1).value, "私の");
+}
+
+TEST_F(ConverterNeuralConversionTest, UsesPrecedingText) {
+  std::unique_ptr<Converter> converter = CreateStubbedConverter();
+  Segments segments;
+  Convert(*converter, "わたしのなまえは", &segments);
+  ASSERT_TRUE(converter->CommitSegmentValue(&segments, 0, 0));
+  ASSERT_TRUE(converter->CommitSegmentValue(&segments, 1, 0));
+  converter->FinishConversion(ConvReq("わたしのなまえは",
+                                      ConversionRequest::CONVERSION),
+                              &segments);
+
+  std::string preceding_text;
+  converter->SetNeuralConverter(
+      std::make_unique<FakeNeuralConverter>("愛", &preceding_text));
+  commands::Context context;
+  const ConversionRequest request =
+      ConversionRequestBuilder()
+          .SetContextView(context)
+          .SetOptions({.use_neural_conversion = true})
+          .SetKey("あい")
+          .Build();
+  // Not all applications tell their text.
+  Segments next = segments;
+  ASSERT_TRUE(converter->StartConversion(request, &next));
+  EXPECT_EQ(preceding_text, "私の名前は");
+
+  context.set_preceding_text("これは私の名前は");
+  next = segments;
+  ASSERT_TRUE(converter->StartConversion(request, &next));
+  EXPECT_EQ(preceding_text, "これは私の名前は");
+
+  // The length of the text of the application is limited.
+  context.set_preceding_text("名前は");
+  next = segments;
+  ASSERT_TRUE(converter->StartConversion(request, &next));
+  EXPECT_EQ(preceding_text, "私の名前は");
+}
+
+TEST_F(ConverterNeuralConversionTest, UsesPrecedingTextOnce) {
+  std::unique_ptr<Converter> converter = CreateStubbedConverter();
+  std::string preceding_text;
+  converter->SetNeuralConverter(
+      std::make_unique<FakeNeuralConverter>("愛", &preceding_text));
+  commands::Context context;
+  context.set_preceding_text("Google ");
+  const ConversionRequest request =
+      ConversionRequestBuilder()
+          .SetContextView(context)
+          .SetOptions({.use_neural_conversion = true})
+          .SetKey("あい")
+          .Build();
+  Segments segments;
+  // The history is "Google".
+  ASSERT_TRUE(converter->ReconstructHistory(&segments, "Google "));
+  ASSERT_TRUE(converter->StartConversion(request, &segments));
+  EXPECT_EQ(preceding_text, "Google ");
+}
+
+TEST_F(ConverterNeuralConversionTest, SuppressedWordIsNotInserted) {
+  using user_dictionary::UserDictionary;
+  std::unique_ptr<Converter> converter = CreateConverterWithUserDefinedEntries(
+      {UserDefinedEntry("わたし", "渡し", UserDictionary::SUPPRESSION_WORD)},
+      STUB_PREDICTOR);
+  for (const absl::string_view value : {"渡しの名前は", "渡まえは"}) {
+    SetConversion(value, converter.get());
+    Segments segments;
+    Convert(*converter, "わたしのなまえは", &segments);
+    EXPECT_EQ(GetFirstCandidates(segments), "私の名前は");
+  }
+}
+
+TEST_F(ConverterNeuralConversionTest, UserDictionaryIsPreferred) {
+  using user_dictionary::UserDictionary;
+  std::unique_ptr<Converter> converter = CreateConverterWithUserDefinedEntries(
+      {UserDefinedEntry("あい", "哀", UserDictionary::NOUN)}, STUB_PREDICTOR);
+  SetConversion("愛", converter.get());
+  Segments segments;
+  Convert(*converter, "あい", &segments);
+  EXPECT_EQ(GetFirstCandidates(segments), "哀");
+}
+
+TEST_F(ConverterNeuralConversionTest, ChosenCandidateIsPreferred) {
+  std::unique_ptr<Converter> converter = CreateConverterWithRewriters();
+  SetConversion("渡しの名前は", converter.get());
+  Segments segments;
+  Convert(*converter, "わたしのなまえは", &segments);
+  ASSERT_EQ(GetFirstCandidates(segments), "渡しの名前は");
+  ASSERT_EQ(segments.conversion_segment(0).candidate(1).value, "私の");
+
+  ASSERT_TRUE(converter->CommitSegmentValue(&segments, 0, 1));
+  ASSERT_TRUE(converter->CommitSegmentValue(&segments, 1, 0));
+  converter->FinishConversion(ConvReq("わたしのなまえは",
+                                      ConversionRequest::CONVERSION),
+                              &segments);
+
+  Segments again;
+  Convert(*converter, "わたしのなまえは", &again);
+  EXPECT_EQ(GetFirstCandidates(again), "私の名前は");
+}
+
 class ConverterTypingCorrectionTest : public ConverterTest {
  protected:
   // Converts `romaji`, typed key by key, like the Space key does.
@@ -4410,6 +4616,40 @@ TEST_F(ConverterTypingCorrectionTest, LiteralConversionIsNotReranked) {
   ASSERT_TRUE(converter_->CommitSegmentValue(&other, 0, 2));
   EXPECT_TRUE(other.conversion_segment(0).candidate(0).attributes &
               Attribute::RERANKED);
+}
+
+TEST_F(ConverterTypingCorrectionTest, JapaneseChosenOverEnglishIsReranked) {
+  Segments segments;
+  Convert("issue", &segments);
+  ASSERT_EQ(segments.conversion_segment(0).candidate(0).value, "issue");
+
+  ASSERT_TRUE(converter_->CommitSegmentValue(&segments, 0, 1));
+  EXPECT_TRUE(segments.conversion_segment(0).candidate(0).attributes &
+              Attribute::RERANKED);
+}
+
+TEST_F(ConverterTypingCorrectionTest, CorrectionIsPreferredToNeuralNetwork) {
+  converter_->SetNeuralConverter(
+      std::make_unique<FakeNeuralConverter>("蟻gたおう"));
+  Segments segments;
+  Convert("arigtaou", config::Config::default_instance(),
+          {.use_typing_correction = true, .use_neural_conversion = true},
+          &segments);
+  EXPECT_TRUE(segments.conversion_segment(0).candidate(0).attributes &
+              Attribute::TYPING_CORRECTION);
+}
+
+TEST_F(ConverterTypingCorrectionTest, JapaneseIsPreferredToNeuralNetwork) {
+  converter_->SetNeuralConverter(
+      std::make_unique<FakeNeuralConverter>("name"));
+  Segments segments;
+  Convert("watashinonamaeha", config::Config::default_instance(),
+          {.use_typing_correction = true,
+           .use_neural_conversion = true,
+           .language = ConversionLanguage::JAPANESE},
+          &segments);
+  ASSERT_GT(segments.conversion_segments_size(), 1);
+  EXPECT_TRUE(HasJapanese(segments.conversion_segment(0).candidate(0).value));
 }
 
 TEST_F(ConverterTypingCorrectionTest, CorrectInputIsKept) {

@@ -101,6 +101,15 @@ TEST_F(TypingCorrectorTest, FixesOneMistypedKey) {
   EXPECT_EQ(Correct("arigaotu", "ありがおつ"), "ありがとう");
 }
 
+// "まし" without the last key is as natural as "ました", but nobody ends a
+// sentence with it.
+TEST_F(TypingCorrectorTest, DoesNotLeaveUnfinishedEnding) {
+  EXPECT_EQ(Correct("narimasia", "なりましあ"), "なりました");
+  EXPECT_EQ(Correct("dekimasia", "できましあ"), "できました");
+  // A word that ends with the same kana.
+  EXPECT_EQ(Correct("yokohamsai", "よこはmさい"), "よこはまし");
+}
+
 TEST_F(TypingCorrectorTest, FixesOneWordInSentence) {
   EXPECT_EQ(Correct("watashinonamaehaarigtaoudesu",
                     "わたしのなまえはありgたおうです"),
@@ -195,6 +204,20 @@ TEST_F(TypingCorrectorTest, KeepsEnglishWordsReadableAsRomaji) {
   EXPECT_EQ(Correct("makewogithubni", "まけをぎてゅbに"), "まけをGitHubに");
 }
 
+TEST_F(TypingCorrectorTest, FindsWholeEnglishWordUnnaturalAsJapanese) {
+  EXPECT_EQ(Correct("issue", "いっすえ"), "issue");
+  EXPECT_EQ(Correct("page", "ぱげ"), "page");
+  EXPECT_EQ(Correct("data", "だた"), "data");
+  EXPECT_EQ(Correct("menu", "めぬ"), "menu");
+  EXPECT_EQ(Correct("message", "めっさげ"), "message");
+  for (const auto& [romaji, key] :
+       std::vector<std::pair<std::string, std::string>>{
+           {"sake", "さけ"}, {"sore", "それ"}, {"made", "まで"},
+           {"node", "ので"}, {"some", "そめ"}}) {
+    EXPECT_EQ(Correct(romaji, key), std::nullopt) << romaji;
+  }
+}
+
 TEST_F(TypingCorrectorTest, FindsWordsInHistory) {
   EXPECT_NE(Correct("herdrwotukau", "へrdrをつかう"), "herdrをつかう");
   Learn("へrdr", "herdr");
@@ -251,6 +274,32 @@ TEST_F(TypingCorrectorTest, KeepsWordsBeginningWithUppercase) {
   EXPECT_EQ(Correct("Grafana", "Grafana"), std::nullopt);
   EXPECT_EQ(Correct("Github.com", "Github.com"), std::nullopt);
   EXPECT_EQ(Correct("Http://github.com", "Http://github.com"), std::nullopt);
+}
+
+TEST_F(TypingCorrectorTest, FindsJapaneseBetweenSpaces) {
+  const auto correct = [&](absl::string_view romaji) {
+    return Correct(romaji, romaji);
+  };
+  EXPECT_EQ(correct("GitHub noso-suko-dodesu."),
+            "GitHub のそーすこーどです。");
+  EXPECT_EQ(correct("PDF wo hiraku"), "PDF をひらく");
+  EXPECT_EQ(correct("Google docs ni kaku"), "Google docs にかく");
+  EXPECT_EQ(correct("GitHub to PDF wokaku"), "GitHub と PDF をかく");
+  EXPECT_EQ(correct("GitHub kara PDF made"), "GitHub から PDF まで");
+  EXPECT_EQ(correct("GitHub no hon to sore wo hiraku"),
+            "GitHub のほんとそれをひらく");
+  EXPECT_EQ(correct("GitHub - PDF wokaku?"), "GitHub - PDF をかく?");
+  EXPECT_EQ(correct("GitHub nobranchwohiraku"), "GitHub のbranchをひらく");
+}
+
+TEST_F(TypingCorrectorTest, KeepsEnglishSentences) {
+  for (const absl::string_view text :
+       {"Hello, World", "Go to the page", "I have a pen", "GitHub no",
+        "I made it",  "What is your name?", "Go (see page)",
+        "I think they're here", "Wait ... what",
+        "Toyota Corolla", "Thank you so much"}) {
+    EXPECT_EQ(Correct(text, text), std::nullopt) << text;
+  }
 }
 
 TEST_F(TypingCorrectorTest, KeepsUppercaseInput) {

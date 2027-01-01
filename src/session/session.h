@@ -358,6 +358,9 @@ class Session {
   // Process it and return true, otherwise return false.
   bool MaybeSelectCandidate(mozc::commands::Command* command);
 
+  // Changes the text from Japanese to English or back if the key is ";".
+  bool MaybeSwitchLanguage(mozc::commands::Command* command);
+
   // Fill command's output according to the current state.
   void OutputFromState(mozc::commands::Command* command);
   void Output(mozc::commands::Command* command);

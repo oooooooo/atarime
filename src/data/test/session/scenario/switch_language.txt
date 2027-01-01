@@ -1,0 +1,126 @@
+# This file tests the ";" key, which changes the language of the text.
+
+SEND_KEY	ON
+RESET_CONTEXT
+SWITCH_COMPOSITION_MODE	HIRAGANA
+
+# From Japanese to English, and back.
+SEND_KEYS	sake
+SEND_KEY	SPACE
+EXPECT_PREEDIT	避け
+SEND_KEYS	;
+EXPECT_PREEDIT	sake
+SEND_KEYS	;
+EXPECT_PREEDIT	避け
+SEND_KEYS	;
+EXPECT_PREEDIT	sake
+
+# The next key commits it.
+SEND_KEYS	w
+EXPECT_RESULT	sake
+SEND_KEYS	ohiraku
+SEND_KEY	SPACE
+EXPECT_PREEDIT	 を開く
+SEND_KEY	ENTER
+
+# The language is remembered.
+SEND_KEYS	sake
+SEND_KEY	SPACE
+EXPECT_PREEDIT	sake
+SEND_KEYS	;
+EXPECT_PREEDIT	避け
+SEND_KEY	ENTER
+SEND_KEYS	sake
+SEND_KEY	SPACE
+EXPECT_PREEDIT	避け
+SEND_KEY	ESC
+SEND_KEY	ESC
+CLEAR_ALL
+
+# English words are spelled as usual.
+SEND_KEYS	api
+SEND_KEY	SPACE
+EXPECT_PREEDIT	API
+SEND_KEYS	;
+EXPECT_PREEDIT	あぴ
+SEND_KEYS	;
+EXPECT_PREEDIT	API
+SEND_KEY	ESC
+SEND_KEY	ESC
+
+# From English to Japanese, in more than one segment.
+SEND_KEYS	issue
+SEND_KEY	SPACE
+EXPECT_PREEDIT	issue
+SEND_KEYS	;
+EXPECT_PREEDIT	言っ末
+SEND_KEYS	;
+EXPECT_PREEDIT	issue
+SEND_KEY	ESC
+SEND_KEY	ESC
+
+# The key works before SPACE, and while the candidates are shown.
+SEND_KEYS	sake;
+EXPECT_PREEDIT	sake
+SEND_KEY	ESC
+SEND_KEY	ESC
+SEND_KEYS	issue;
+EXPECT_PREEDIT	言っ末
+SEND_KEY	ESC
+SEND_KEY	ESC
+SEND_KEYS	sake
+SEND_KEY	SPACE
+SEND_KEY	SPACE
+SEND_KEYS	;
+EXPECT_PREEDIT	sake
+SEND_KEY	ESC
+SEND_KEY	ESC
+
+# A word that is not in the list is as typed.
+SEND_KEYS	Meetingdesu
+SEND_KEY	SPACE
+EXPECT_PREEDIT	Meeting です
+SEND_KEYS	;
+EXPECT_PREEDIT	Meetingdesu
+SEND_KEYS	;
+EXPECT_PREEDIT	Meeting です
+SEND_KEY	ESC
+SEND_KEY	ESC
+
+# It is a symbol if there is nothing to change, or in English.
+SEND_KEYS	;
+EXPECT_PREEDIT	；
+SEND_KEY	ESC
+SEND_KEYS	123;
+EXPECT_PREEDIT	１２３；
+SEND_KEY	ESC
+SEND_KEYS	Hello;
+EXPECT_PREEDIT	Hello;
+SEND_KEY	ESC
+
+# The key goes back even if the word cannot be Japanese.
+SEND_KEYS	sql
+SEND_KEY	SPACE
+EXPECT_PREEDIT	SQL
+SEND_KEYS	;
+EXPECT_PREEDIT	sql
+SEND_KEYS	;
+EXPECT_PREEDIT	SQL
+SEND_KEY	ESC
+SEND_KEY	ESC
+
+# Caps Lock does not matter.
+SEND_KEYS	sake
+SEND_KEY	SPACE
+SEND_KEY	CAPS ;
+EXPECT_PREEDIT	sake
+SEND_KEY	ESC
+SEND_KEY	ESC
+
+# The text is too long to be one segment.
+SEND_KEYS	kakakakakakakakakakakakakakakakakakakakakakakakakakakakakakakakakakakakakakakakakakakakakakakakakakakakakakakakakakakakakakakakakakakakakakakakakakakakakakakakakakakakakakakakakakakakakakakakakakakakakakakakakakakakakakakakakakakakakakakakakakakakakakakakakakakakakakakakakakakakakakakakakakakakakakakakakakakakakakakakakakakakakakakakakakakakakakakakakakakakakakakakakakakakakakakakakakakakakakakakakakakakakakakakakakakakakakakakakakakakakakakakakakakakakakakakakakakakakakakakakakakakakakakakakakakakakakakak
+SEND_KEY	SPACE
+SEND_KEYS	;
+SEND_KEY	ESC
+EXPECT_PREEDIT	かかかかかかかかかかかかかかかかかかかかかかかかかかかかかかかかかかかかかかかかかかかかかかかかかかかかかかかかかかかかかかかかかかかかかかかかかかかかかかかかかかかかかかかかかかかかかかかかかかかかかかかかかかかかかかかかかかかかかかかかかかかかかかかかかかかかかかかかかかかかかかかかかかかかかかかかかかかかかかかかかかかかかかかかかかかかかかかかかかかかかかかかかかかかかかかかかかかかかかかかかかかかかかかかかかかかかかかかかかかかかかかかかかかかかかかかかかかかかかかかかかかかかかかかかかかかかかかｋ
+SEND_KEY	ESC

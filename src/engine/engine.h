@@ -41,6 +41,7 @@
 #include "absl/strings/string_view.h"
 #include "converter/converter.h"
 #include "converter/converter_interface.h"
+#include "converter/neural_converter_interface.h"
 #include "data_manager/data_manager.h"
 #include "engine/data_loader.h"
 #include "engine/engine_converter.h"
@@ -126,6 +127,10 @@ class Engine : public EngineInterface {
   bool SendSupplementalModelReloadRequest(
       const EngineReloadRequest& request) override;
 
+  // Used to convert sentences. It is kept when the engine is reloaded.
+  void SetNeuralConverter(
+      std::shared_ptr<const NeuralConverterInterface> neural_converter);
+
   void SetAlwaysWaitForTesting(bool value) { always_wait_for_testing_ = value; }
 
  private:
@@ -140,6 +145,7 @@ class Engine : public EngineInterface {
 
   std::shared_ptr<converter::Converter> converter_;
   std::shared_ptr<ConverterInterface> minimal_converter_;
+  std::shared_ptr<const NeuralConverterInterface> neural_converter_;
   std::unique_ptr<DataLoader::Response> loader_response_;
   std::optional<EngineReloadRequest> pending_supplemental_model_request_;
   bool always_wait_for_testing_ = false;

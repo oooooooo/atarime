@@ -1,0 +1,107 @@
+# Copyright 2010-2021, Google Inc.
+# All rights reserved.
+#
+# Redistribution and use in source and binary forms, with or without
+# modification, are permitted provided that the following conditions are
+# met:
+#
+#     * Redistributions of source code must retain the above copyright
+# notice, this list of conditions and the following disclaimer.
+#     * Redistributions in binary form must reproduce the above
+# copyright notice, this list of conditions and the following disclaimer
+# in the documentation and/or other materials provided with the
+# distribution.
+#     * Neither the name of Google Inc. nor the names of its
+# contributors may be used to endorse or promote products derived from
+# this software without specific prior written permission.
+#
+# THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS
+# "AS IS" AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT
+# LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR
+# A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT
+# OWNER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL,
+# SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT
+# LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE,
+# DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY
+# THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
+# (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
+# OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+
+# Files used by //converter:neural_converter. All of them have to be in the same
+# directory.
+
+load("@bazel_skylib//rules:copy_file.bzl", "copy_file")
+
+package(default_visibility = ["//visibility:private"])
+
+# The best one for the CPU is chosen at run time.
+_CPUS = [
+    "alderlake",
+    "cannonlake",
+    "cascadelake",
+    "cooperlake",
+    "haswell",
+    "icelake",
+    "ivybridge",
+    "piledriver",
+    "sandybridge",
+    "sapphirerapids",
+    "skylakex",
+    "sse42",
+    "x64",
+    "zen4",
+]
+
+_LINUX_FILES = {
+    "libggml-base.so.1": "libggml-base.so.1.3.0",
+    "libggml.so.1": "libggml.so.1.3.0",
+    "libllama.so": "libllama.so.1.2.0",
+} | {"libggml-cpu-%s.so" % cpu: "libggml-cpu-%s.so" % cpu for cpu in _CPUS}
+
+_WINDOWS_FILES = {
+    name: name
+    for name in [
+        "ggml-base.dll",
+        "ggml.dll",
+        "libomp.dll",
+        "llama.dll",
+    ] + ["ggml-cpu-%s.dll" % cpu for cpu in _CPUS]
+}
+
+[
+    copy_file(
+        name = "copy_" + name,
+        src = "@llama_cpp_linux//:" + src,
+        out = name,
+    )
+    for name, src in _LINUX_FILES.items()
+]
+
+[
+    copy_file(
+        name = "copy_" + name,
+        src = "@llama_cpp_win//:" + src,
+        out = name,
+    )
+    for name, src in _WINDOWS_FILES.items()
+]
+
+copy_file(
+    name = "copy_model",
+    src = "@zenz_model//file",
+    out = "zenz-v3.1-small.gguf",
+    visibility = ["//win32/installer:__pkg__"],
+)
+
+filegroup(
+    name = "neural_conversion",
+    srcs = [":zenz-v3.1-small.gguf"] + select({
+        "@platforms//os:linux": [":" + name for name in _LINUX_FILES],
+        "@platforms//os:windows": [":" + name for name in _WINDOWS_FILES],
+        "//conditions:default": [],
+    }),
+    visibility = [
+        "//converter:__pkg__",
+        "//win32/installer:__pkg__",
+    ],
+)

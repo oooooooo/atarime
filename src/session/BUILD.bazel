@@ -45,6 +45,29 @@ load("//bazel:run_build_tool.bzl", "mozc_run_build_tool")
 package(default_visibility = ["//visibility:private"])
 
 mozc_cc_library(
+    name = "word_spacing",
+    srcs = ["word_spacing.cc"],
+    hdrs = ["word_spacing.h"],
+    deps = [
+        "//base:util",
+        "//base/strings:unicode",
+        "//protocol:commands_cc_proto",
+        "@com_google_absl//absl/strings",
+    ],
+)
+
+mozc_cc_test(
+    name = "word_spacing_test",
+    size = "small",
+    srcs = ["word_spacing_test.cc"],
+    deps = [
+        ":word_spacing",
+        "//protocol:commands_cc_proto",
+        "//testing:gunit_main",
+    ],
+)
+
+mozc_cc_library(
     name = "session",
     srcs = ["session.cc"],
     hdrs = ["session.h"],
@@ -55,6 +78,7 @@ mozc_cc_library(
         ":ime_context",
         ":key_event_transformer",
         ":keymap",
+        ":word_spacing",
         "//base:clock",
         "//base:port",
         "//base:util",
@@ -94,6 +118,7 @@ mozc_cc_test(
         "//config:config_handler",
         "//converter:attribute",
         "//converter:converter_mock",
+        "//converter:neural_converter_interface",
         "//converter:segments",
         "//data_manager/testing:test_data_manager",
         "//dictionary:pos_matcher",
@@ -271,7 +296,10 @@ mozc_cc_library(
     deps = [
         ":session_handler",
         "//base:port",
+        "//base:system_util",
         "//base:vlog",
+        "//converter:neural_converter",
+        "//engine",
         "//engine:engine_factory",
         "//ipc",
         "//ipc:named_event",

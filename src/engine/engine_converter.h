@@ -84,6 +84,12 @@ class EngineConverter : public EngineConverterInterface {
                const commands::Context& context,
                const ConversionPreferences& preferences) override;
 
+  // Converts the composition to Japanese if its conversion is in English, or
+  // to English if it is in Japanese.
+  bool SwitchLanguage(const composer::Composer& composer,
+                      const commands::Context& context,
+                      const ConversionPreferences& preferences) override;
+
   // Gets reading text (e.g. from "猫" to "ねこ").
   bool GetReadingText(absl::string_view source_text,
                       std::string* reading) override;
@@ -393,6 +399,9 @@ class EngineConverter : public EngineConverterInterface {
   // It provides the converted candidates from the composition texts.
   Segments incognito_segments_;
   size_t segment_index_;
+
+  // The language chosen for the current conversion.
+  ConversionLanguage language_ = ConversionLanguage::AUTO;
 
   // Previous suggestions to be merged with the current predictions.
   Segment previous_suggestions_;

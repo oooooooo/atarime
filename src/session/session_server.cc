@@ -40,7 +40,10 @@
 #include "absl/strings/string_view.h"
 #include "absl/time/time.h"
 #include "base/port.h"
+#include "base/system_util.h"
 #include "base/vlog.h"
+#include "converter/neural_converter.h"
+#include "engine/engine.h"
 #include "engine/engine_factory.h"
 #include "ipc/ipc.h"
 #include "ipc/named_event.h"
@@ -58,14 +61,23 @@ constexpr absl::Duration kTimeOut = absl::Milliseconds(5000);
 constexpr char kSessionName[] = "session";
 constexpr char kEventName[] = "session";
 
+// The usual conversion is used if the neural one takes longer.
+constexpr absl::Duration kNeuralConversionTimeout = absl::Milliseconds(300);
+
+std::unique_ptr<mozc::Engine> CreateEngine() {
+  std::unique_ptr<mozc::Engine> engine = mozc::EngineFactory::Create().value();
+  engine->SetNeuralConverter(std::make_shared<mozc::NeuralConverter>(
+      mozc::SystemUtil::GetServerDirectory(), kNeuralConversionTimeout));
+  return engine;
+}
+
 }  // namespace
 
 namespace mozc {
 
 SessionServer::SessionServer()
     : IPCServer(kSessionName, kNumConnections, kTimeOut),
-      session_handler_(
-          std::make_unique<SessionHandler>(EngineFactory::Create().value())) {
+      session_handler_(std::make_unique<SessionHandler>(CreateEngine())) {
   // start session watch dog timer
   session_handler_->StartWatchDog();
 

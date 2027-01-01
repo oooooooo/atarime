@@ -186,7 +186,14 @@
       <ComponentRef Id="SysProcs" />
       <ComponentRef Id="PrelaunchProcesses" />
       <ComponentRef Id="CreditsEn" />
+      <ComponentGroupRef Id="NeuralConversion" />
     </Feature>
+
+    <!-- Files of //data/neural_conversion. mozc_server.exe loads them from its directory. -->
+    <ComponentGroup Id="NeuralConversion" Directory="MozcDir">
+      <Files Include="$(var.NeuralConversionDir)/*.dll" />
+      <Files Include="$(var.NeuralConversionDir)/*.gguf" />
+    </ComponentGroup>
 
     <Binary Id="mozc_installer_helper.dll" SourceFile="$(var.CustomActions64Path)" />
 

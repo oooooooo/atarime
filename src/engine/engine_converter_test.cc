@@ -5407,6 +5407,11 @@ TEST_F(EngineConverterTest, OnStartCompositionResetsStaleSuggestionState) {
   EXPECT_FALSE(IsCandidateListVisible(converter));
   EXPECT_EQ(GetSegments(converter).history_segments_size(), 1);
   EXPECT_EQ(GetSegments(converter).conversion_segments_size(), 0);
+
+  // Session adds spaces between Japanese and English to the committed text.
+  context.set_preceding_text("a b");
+  converter.OnStartComposition(context);
+  EXPECT_EQ(fake_converter->reconstruct_history_call_count(), 1);
 }
 
 TEST_F(EngineConverterTest, SuggestSuppressedByContextResetsActiveSuggestion) {

@@ -68,6 +68,13 @@ enum ComposerKeySelection {
   // of possible hiragana.
 };
 
+// The language of the first candidate.
+enum class ConversionLanguage {
+  AUTO,
+  JAPANESE,
+  ENGLISH,
+};
+
 // Options must be trivially copyable to get hash value directly.
 // Since it is small (~40 bytes), passing and returning by value is preferred
 // to avoid reference lifetime issues.
@@ -106,6 +113,12 @@ struct ConversionOptions {
   // If true, the conversion of the corrected reading is added as the first
   // candidate when the romaji seems to be mistyped or to have English words.
   bool use_typing_correction = false;
+
+  // If true, the conversion of the neural network is used, if it is available.
+  bool use_neural_conversion = false;
+
+  // If it is not AUTO, the user chose the language of the typed keys.
+  ConversionLanguage language = ConversionLanguage::AUTO;
 
   // If true, enable kana modifier insensitive conversion.
   bool kana_modifier_insensitive_conversion = true;

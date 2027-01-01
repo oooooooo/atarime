@@ -35,12 +35,17 @@
 #include <optional>
 #include <vector>
 
+#include "absl/strings/string_view.h"
 #include "converter/candidate.h"
 #include "converter/segments.h"
 #include "prediction/result.h"
 #include "request/conversion_request.h"
 
 namespace mozc::converter {
+
+// Returns true if `value` has characters other than Latin letters, digits and
+// symbols in half or full width.
+bool HasJapanese(absl::string_view value);
 
 // Converts the top candidate (candidate 0) of each segment in the given
 // conversion segments to a single composite Result.

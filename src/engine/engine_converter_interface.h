@@ -41,6 +41,7 @@
 #include "composer/composer.h"
 #include "protocol/commands.pb.h"
 #include "protocol/config.pb.h"
+#include "request/options.h"
 #include "transliteration/transliteration.h"
 
 namespace mozc {
@@ -53,8 +54,14 @@ struct ConversionPreferences {
   // romaji are found.
   bool use_typing_correction = false;
 
+  // If true, the conversion of the neural network is used, if it is available.
+  bool use_neural_conversion = false;
+
   // If true, Convert() fails unless `use_typing_correction` had an effect.
   bool require_typing_correction = false;
+
+  // If it is not AUTO, the user chose the language of the typed keys.
+  ConversionLanguage language = ConversionLanguage::AUTO;
 
   // This is a flag to check if the converter should return the suggestion
   // or not. Indeed, the design is actually twisted, because clients should
@@ -113,6 +120,12 @@ class EngineConverterInterface {
     return Convert(composer, commands::Context::default_instance(),
                    conversion_preferences());
   }
+
+  // Converts the composition to Japanese if its conversion is in English, or
+  // to English if it is in Japanese.
+  virtual bool SwitchLanguage(const composer::Composer& composer,
+                              const commands::Context& context,
+                              const ConversionPreferences& preferences) = 0;
 
   // Get reading text (e.g. from "猫" to "ねこ").
   virtual bool GetReadingText(absl::string_view str, std::string* reading) = 0;

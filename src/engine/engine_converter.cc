@@ -47,6 +47,7 @@
 #include "absl/log/check.h"
 #include "absl/log/log.h"
 #include "absl/strings/str_cat.h"
+#include "absl/strings/str_replace.h"
 #include "absl/strings/string_view.h"
 #include "absl/types/span.h"
 #include "base/text_normalizer.h"
@@ -57,6 +58,7 @@
 #include "converter/attribute.h"
 #include "converter/candidate.h"
 #include "converter/converter_interface.h"
+#include "converter/converter_util.h"
 #include "converter/segments.h"
 #include "engine/candidate_list.h"
 #include "engine/engine_converter_interface.h"
@@ -161,6 +163,8 @@ bool EngineConverter::Convert(const composer::Composer& composer,
   ConversionRequest::Options options;
   options.enable_user_history_for_conversion = preferences.use_history;
   options.use_typing_correction = preferences.use_typing_correction;
+  options.use_neural_conversion = preferences.use_neural_conversion;
+  options.language = preferences.language;
   SetRequestType(ConversionRequest::CONVERSION, options);
   const ConversionRequest conversion_request =
       ConversionRequestBuilder()
@@ -186,6 +190,7 @@ bool EngineConverter::Convert(const composer::Composer& composer,
 
   segment_index_ = 0;
   state_ = CONVERSION;
+  language_ = preferences.language;
   // If TalkBack is enabled, the candidate list should be always visible to
   // propagate the candidate words to TalkBack. Otherwise, the candidate list
   // is not visible on the first conversion.
@@ -193,6 +198,32 @@ bool EngineConverter::Convert(const composer::Composer& composer,
   UpdateCandidateList();
   InitializeSelectedCandidateIndices();
   return true;
+}
+
+bool EngineConverter::SwitchLanguage(const composer::Composer& composer,
+                                     const commands::Context& context,
+                                     const ConversionPreferences& preferences) {
+  if (CheckState(PREDICTION)) {
+    Cancel();
+  }
+  ConversionPreferences new_preferences = preferences;
+  if (!CheckState(CONVERSION)) {
+    // The neural network does not change the language.
+    new_preferences.use_neural_conversion = false;
+    if (!Convert(composer, context, new_preferences)) {
+      return false;
+    }
+    new_preferences.use_neural_conversion = preferences.use_neural_conversion;
+  }
+  bool is_english = language_ == ConversionLanguage::ENGLISH;
+  if (language_ == ConversionLanguage::AUTO) {
+    std::string conversion;
+    GetConversion(0, segments_.conversion_segments_size(), &conversion);
+    is_english = !converter::HasJapanese(conversion);
+  }
+  new_preferences.language = is_english ? ConversionLanguage::JAPANESE
+                                        : ConversionLanguage::ENGLISH;
+  return Convert(composer, context, new_preferences);
 }
 
 bool EngineConverter::GetReadingText(absl::string_view source_text,
@@ -1953,16 +1984,19 @@ void EngineConverter::OnStartComposition(const commands::Context& context) {
 
   if (!history_text.empty()) {
     // Compare |preceding_text| with |history_text| to check if the history
-    // segments are still valid or not.
-    DCHECK(!preceding_text.empty());
-    DCHECK(!history_text.empty());
-    if (preceding_text.size() > history_text.size()) {
-      if (preceding_text.ends_with(history_text)) {
+    // segments are still valid or not. Spaces are ignored, because the history
+    // does not have the spaces that Session adds between Japanese and English.
+    history_text = absl::StrReplaceAll(history_text, {{" ", ""}});
+    const std::string text = absl::StrReplaceAll(preceding_text, {{" ", ""}});
+    if (text.empty()) {
+      // The history is unrelated to the text.
+    } else if (text.size() > history_text.size()) {
+      if (text.ends_with(history_text)) {
         // History segments seem to be consistent with preceding text.
         return;
       }
     } else {
-      if (history_text.ends_with(preceding_text)) {
+      if (history_text.ends_with(text)) {
         // History segments seem to be consistent with preceding text.
         return;
       }

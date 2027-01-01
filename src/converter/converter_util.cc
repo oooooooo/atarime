@@ -40,8 +40,10 @@
 #include "absl/algorithm/container.h"
 #include "absl/log/check.h"
 #include "absl/log/log.h"
+#include "absl/strings/ascii.h"
 #include "absl/strings/str_cat.h"
 #include "absl/strings/string_view.h"
+#include "base/japanese_util.h"
 #include "converter/attribute.h"
 #include "converter/candidate.h"
 #include "converter/inner_segment.h"
@@ -417,6 +419,11 @@ std::vector<prediction::Result> MergePredictionResults(
     }
   }
   return results;
+}
+
+bool HasJapanese(absl::string_view value) {
+  return !absl::c_all_of(japanese_util::FullWidthAsciiToHalfWidthAscii(value),
+                         absl::ascii_isascii);
 }
 
 }  // namespace mozc::converter

@@ -36,6 +36,7 @@
 #include <memory>
 #include <optional>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "absl/functional/function_ref.h"
@@ -46,6 +47,7 @@
 #include "converter/converter_interface.h"
 #include "converter/history_reconstructor.h"
 #include "converter/immutable_converter_interface.h"
+#include "converter/neural_converter_interface.h"
 #include "converter/reverse_converter.h"
 #include "converter/segments.h"
 #include "converter/typing_corrector.h"
@@ -157,6 +159,12 @@ class Converter final : public ConverterInterface {
 
   // Waits for pending operations executed in different threads.
   bool Wait();
+
+  // Used if `ConversionOptions::use_neural_conversion` is true.
+  void SetNeuralConverter(
+      std::shared_ptr<const NeuralConverterInterface> neural_converter) {
+    neural_converter_ = std::move(neural_converter);
+  }
 
   // Adds `key` and `value` to the user history storage.
   // Reverse conversion is used when the `key` is empty.
@@ -272,6 +280,16 @@ class Converter final : public ConverterInterface {
   void MaybeInsertTypingCorrection(const ConversionRequest& request,
                                    Segments* segments) const;
 
+  // Moves the conversion of the neural network before the other candidates,
+  // except in segments where the user dictionary or an earlier choice of the
+  // user decides.
+  void MaybeApplyNeuralConversion(const ConversionRequest& request,
+                                  Segments* segments) const;
+
+  // Makes the typed keys, like "sake", the first candidate of one segment.
+  // Does nothing if the text is too long to be one segment.
+  void ApplyEnglish(const ConversionRequest& request, Segments* segments) const;
+
   std::unique_ptr<engine::Modules> modules_;
   std::unique_ptr<const ImmutableConverterInterface> immutable_converter_;
   std::unique_ptr<prediction::PredictorInterface> predictor_;
@@ -282,6 +300,7 @@ class Converter final : public ConverterInterface {
   const HistoryReconstructor history_reconstructor_;
   const ReverseConverter reverse_converter_;
   const TypingCorrector typing_corrector_;
+  std::shared_ptr<const NeuralConverterInterface> neural_converter_;
   const uint16_t general_noun_id_ = std::numeric_limits<uint16_t>::max();
 };
 }  // namespace converter

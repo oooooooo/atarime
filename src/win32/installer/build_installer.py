@@ -122,6 +122,9 @@ def run_wix4(args) -> None:
   credit_file = pathlib.Path(args.credit_file).resolve()
   document_dir = credit_file.parent
   qt_dir = pathlib.Path(args.qt_core_dll).parent.parent.resolve()
+  neural_conversion_dir = pathlib.Path(
+      args.neural_conversion_model
+  ).parent.resolve()
   icon_path = pathlib.Path(args.icon_path).resolve()
   mozc_tip32 = pathlib.Path(args.mozc_tip32).resolve()
   mozc_tip64 = pathlib.Path(args.mozc_tip64).resolve()
@@ -174,6 +177,7 @@ def run_wix4(args) -> None:
       '-define', f'MozcToolPath={mozc_tool}',
       '-define', f'CustomActions64Path={custom_action}',
       '-define', f'DocumentsDir={document_dir}',
+      '-define', f'NeuralConversionDir={neural_conversion_dir}',
       '-define', f'QtDir={qt_dir}',
       '-define', 'QtVer=6',
       '-out', args.output,
@@ -217,6 +221,7 @@ def main():
   parser.add_argument('--custom_action', type=str)
   parser.add_argument('--icon_path', type=str)
   parser.add_argument('--credit_file', type=str)
+  parser.add_argument('--neural_conversion_model', type=str)
   parser.add_argument('--qt_core_dll', type=str)
   parser.add_argument('--wxs_path', type=str)
   parser.add_argument('--wix_path', type=str)

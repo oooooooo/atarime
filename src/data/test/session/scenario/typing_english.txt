@@ -8,39 +8,39 @@ SWITCH_COMPOSITION_MODE	HIRAGANA
 SEND_KEYS	githubwohiraku
 EXPECT_PREEDIT	ぎてゅｂをひらく
 SEND_KEY	SPACE
-EXPECT_PREEDIT	GitHubを開く
+EXPECT_PREEDIT	GitHub を開く
 SEND_KEY	ENTER
-EXPECT_RESULT	GitHubを開く
+EXPECT_RESULT	GitHub を開く
 
 # English words are in half-width letters in all segments.
 SEND_KEYS	githubnipushsuru
 SEND_KEY	SPACE
-EXPECT_PREEDIT	GitHubにpushする
+EXPECT_PREEDIT	GitHub に push する
 SEND_KEY	ENTER
-EXPECT_RESULT	GitHubにpushする
+EXPECT_RESULT	GitHub に push する
 
 # "chrome" is kept in Latin letters while typing.
 SEND_KEYS	chromewohiraku
 EXPECT_PREEDIT	chromeをひらく
 SEND_KEY	SPACE
-EXPECT_PREEDIT	Chromeを開く
+EXPECT_PREEDIT	Chrome を開く
 SEND_KEY	ENTER
-EXPECT_RESULT	Chromeを開く
+EXPECT_RESULT	Chrome を開く
 
 # An uppercase letter begins a word. SPACE converts it with the Japanese after
 # it.
 SEND_KEYS	kyouhaMeetingdesu
 EXPECT_PREEDIT	きょうはMeetingdesu
 SEND_KEY	SPACE
-EXPECT_PREEDIT	今日はMeetingです
+EXPECT_PREEDIT	今日は Meeting です
 SEND_KEY	ENTER
-EXPECT_RESULT	今日はMeetingです
+EXPECT_RESULT	今日は Meeting です
 
 # Two or more uppercase letters are followed by kana.
 SEND_KEYS	kyouhaPDFdesu
 EXPECT_PREEDIT	きょうはPDFです
 SEND_KEY	SPACE
-EXPECT_PREEDIT	今日はPDFです
+EXPECT_PREEDIT	今日は PDF です
 SEND_KEY	ESC
 SEND_KEY	ESC
 
@@ -77,7 +77,7 @@ EXPECT_PREEDIT	herdr
 SEND_KEY	ENTER
 SEND_KEYS	herdrwohiraku
 SEND_KEY	SPACE
-EXPECT_PREEDIT	herdrを開く
+EXPECT_PREEDIT	herdr を開く
 SEND_KEY	ESC
 SEND_KEY	ESC
 
@@ -86,3 +86,86 @@ SET_CONFIG	incognito_mode	true
 SEND_KEYS	herdrwohiraku
 SEND_KEY	SPACE
 EXPECT_NOT_IN_ALL_CANDIDATE_WORDS	herdrを開く
+SET_CONFIG	incognito_mode	false
+SEND_KEY	ESC
+SEND_KEY	ESC
+
+# The same text is typed with SPACE between Japanese and English.
+RESET_CONTEXT
+SEND_KEYS	koreha
+SEND_KEY	SPACE
+EXPECT_PREEDIT	これは
+SEND_KEYS	G
+EXPECT_RESULT	これは
+SEND_KEYS	itHub
+SEND_KEY	SPACE
+EXPECT_PREEDIT	GitHub 
+SEND_KEYS	nonamaehakoredesu.
+SEND_KEY	SPACE
+EXPECT_PREEDIT	 GitHub の名前はこれです。
+SEND_KEY	ENTER
+EXPECT_RESULT	 GitHub の名前はこれです。
+
+# No space is added if the user does not want it.
+SET_CONFIG	add_space_between_languages	false
+SEND_KEYS	koreha
+SEND_KEY	SPACE
+SEND_KEYS	G
+EXPECT_RESULT	これは
+SEND_KEYS	itHubnonamaehakoredesu.
+SEND_KEY	SPACE
+EXPECT_PREEDIT	GitHubの名前はこれです。
+SEND_KEY	ENTER
+EXPECT_RESULT	GitHubの名前はこれです。
+SET_CONFIG	add_space_between_languages	true
+
+# A word that is unnatural as Japanese is English.
+SEND_KEYS	issue
+SEND_KEY	SPACE
+EXPECT_PREEDIT	issue
+SEND_KEYS	w
+EXPECT_RESULT	issue
+SEND_KEYS	ohiraku
+SEND_KEY	SPACE
+EXPECT_PREEDIT	 を開く
+SEND_KEY	ESC
+SEND_KEY	ESC
+
+# The symbols of Japanese do not.
+SEND_KEYS	githubdesu?
+SEND_KEY	SPACE
+EXPECT_PREEDIT	GitHub です？
+SEND_KEY	ESC
+SEND_KEY	ESC
+
+# The symbols of English stay in half width.
+SEND_KEYS	Hello,
+SEND_KEY	SPACE
+SEND_KEYS	koredesu
+SEND_KEY	SPACE
+EXPECT_PREEDIT	Hello, これです
+SEND_KEY	ESC
+SEND_KEY	ESC
+
+# An English word in lowercase is converted by its own SPACE.
+RESET_CONTEXT
+SEND_KEYS	koreha
+SEND_KEY	SPACE
+SEND_KEYS	github
+SEND_KEY	SPACE
+EXPECT_PREEDIT	 GitHub
+SEND_KEYS	w
+EXPECT_RESULT	 GitHub
+SEND_KEYS	ohiraku
+SEND_KEY	SPACE
+EXPECT_PREEDIT	 を開く
+SEND_KEY	ENTER
+EXPECT_RESULT	 を開く
+
+# Kana follow two or more uppercase letters without a correction.
+RESET_CONTEXT
+SEND_KEYS	DBnisetuzokusimasu
+SEND_KEY	SPACE
+EXPECT_PREEDIT	DB に接続します
+SEND_KEY	ENTER
+EXPECT_RESULT	DB に接続します

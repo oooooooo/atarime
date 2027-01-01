@@ -42,6 +42,7 @@
 #include "converter/converter_interface.h"
 #include "converter/immutable_converter.h"
 #include "converter/immutable_converter_interface.h"
+#include "converter/neural_converter_interface.h"
 #include "data_manager/data_manager.h"
 #include "engine/data_loader.h"
 #include "engine/minimal_converter.h"
@@ -116,6 +117,7 @@ absl::Status Engine::Init(std::unique_ptr<engine::Modules> modules) {
     return absl::ResourceExhaustedError("engine.cc: converter_ is null");
   }
 
+  converter->SetNeuralConverter(neural_converter_);
   converter_ = std::move(converter);
   if (pending_supplemental_model_request_.has_value()) {
     converter_->modules().GetSupplementalModel().LoadAsync(
@@ -124,6 +126,14 @@ absl::Status Engine::Init(std::unique_ptr<engine::Modules> modules) {
   }
 
   return absl::OkStatus();
+}
+
+void Engine::SetNeuralConverter(
+    std::shared_ptr<const NeuralConverterInterface> neural_converter) {
+  neural_converter_ = std::move(neural_converter);
+  if (converter_) {
+    converter_->SetNeuralConverter(neural_converter_);
+  }
 }
 
 bool Engine::Reload() { return converter_ && converter_->Reload(); }

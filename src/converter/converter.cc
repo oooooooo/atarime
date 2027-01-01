@@ -40,6 +40,7 @@
 #include <utility>
 #include <vector>
 
+#include "absl/algorithm/container.h"
 #include "absl/base/optimization.h"
 #include "absl/log/check.h"
 #include "absl/log/log.h"
@@ -50,15 +51,19 @@
 #include "absl/strings/string_view.h"
 #include "absl/types/span.h"
 #include "base/japanese_util.h"
+#include "base/strings/unicode.h"
 #include "base/util.h"
 #include "base/vlog.h"
 #include "composer/composer.h"
+#include "config/character_form_manager.h"
 #include "converter/attribute.h"
 #include "converter/candidate.h"
 #include "converter/converter_util.h"
+#include "converter/english_words.h"
 #include "converter/history_reconstructor.h"
 #include "converter/immutable_converter_interface.h"
 #include "converter/inner_segment.h"
+#include "converter/reading_checker.h"
 #include "converter/reverse_converter.h"
 #include "converter/segments.h"
 #include "dictionary/pos_matcher.h"
@@ -156,6 +161,25 @@ bool IsValidSegments(const ConversionRequest& request,
   return true;
 }
 
+// Moves Japanese candidates to the first if all segments are in English.
+void PreferJapanese(Segments* segments) {
+  const bool is_english =
+      absl::c_none_of(segments->conversion_segments(), [](const Segment& s) {
+        return HasJapanese(s.candidate(0).value);
+      });
+  for (Segment& segment : segments->conversion_segments()) {
+    if (is_english) {
+      for (size_t i = 0; i < segment.candidates_size(); ++i) {
+        if (HasJapanese(segment.candidate(i).value)) {
+          segment.move_candidate(i, 0);
+          break;
+        }
+      }
+    }
+    segment.mutable_candidate(0)->attributes |= Attribute::RERANKED;
+  }
+}
+
 }  // namespace
 
 Converter::Converter(std::unique_ptr<engine::Modules> modules,
@@ -188,7 +212,15 @@ bool Converter::StartConversion(const ConversionRequest& request,
 
   segments->InitForConvert(key);
   ApplyConversion(segments, request);
+  if (request.options().language == ConversionLanguage::ENGLISH) {
+    ApplyEnglish(request, segments);
+    return IsValidSegments(request, *segments);
+  }
   MaybeInsertTypingCorrection(request, segments);
+  MaybeApplyNeuralConversion(request, segments);
+  if (request.options().language == ConversionLanguage::JAPANESE) {
+    PreferJapanese(segments);
+  }
   return IsValidSegments(request, *segments);
 }
 
@@ -434,11 +466,13 @@ bool Converter::CommitSegmentValueInternal(
   }
 
   // The candidate after a typing correction is the best one for the typed keys,
-  // so choosing it is not a preference to learn.
+  // so choosing it is not a preference to learn, unless it is Japanese chosen
+  // instead of an English word.
   const bool is_best_candidate =
       candidate_index == 0 ||
-      (candidate_index == 1 && (segment->candidate(0).attributes &
-                                Attribute::TYPING_CORRECTION));
+      (candidate_index == 1 &&
+       (segment->candidate(0).attributes & Attribute::TYPING_CORRECTION) &&
+       !absl::c_all_of(segment->candidate(0).value, absl::ascii_isascii));
 
   segment->set_segment_type(segment_type);
   segment->move_candidate(candidate_index, 0);
@@ -574,12 +608,16 @@ void Converter::ApplyConversion(Segments* segments,
 }
 
 namespace {
-// Returns `value` with the Latin letters of `reading` in half width, because
-// the conversion of "pushする" can be "ｐｕｓｈする".
+// Returns `value` with the Latin letters of `reading`, and the symbols after
+// them, in half width, because the conversion of "pushする" can be
+// "ｐｕｓｈする".
 std::string ToHalfWidthLatinLetters(absl::string_view reading,
                                     std::string value) {
+  bool is_after_letter = false;
   for (const char& c : reading) {
-    if (absl::ascii_isalpha(c)) {
+    is_after_letter = absl::ascii_isalpha(c) ||
+                      (is_after_letter && absl::ascii_ispunct(c));
+    if (is_after_letter) {
       const absl::string_view letter(&c, 1);
       absl::StrReplaceAll(
           {{japanese_util::HalfWidthAsciiToFullWidthAscii(letter), letter}},
@@ -588,7 +626,168 @@ std::string ToHalfWidthLatinLetters(absl::string_view reading,
   }
   return value;
 }
+
+std::optional<size_t> FindCandidate(const Segment& segment,
+                                    absl::string_view value) {
+  for (size_t i = 0; i < segment.candidates_size(); ++i) {
+    if (segment.candidate(i).value == value) {
+      return i;
+    }
+  }
+  return std::nullopt;
+}
+
+// Returns true if the user registered or chose the first candidate.
+bool IsDecidedByUser(const Segment& segment) {
+  return (segment.candidate(0).attributes &
+          (Attribute::USER_DICTIONARY |
+           Attribute::USER_SEGMENT_HISTORY_REWRITER)) != 0;
+}
+
+// Returns true if `value` is a suppressed word, or one followed by kana like
+// particles.
+bool HasSuppressedWord(const dictionary::UserDictionaryInterface& dictionary,
+                       absl::string_view key, absl::string_view value) {
+  while (!key.empty() && !value.empty()) {
+    if (dictionary.IsSuppressedEntry(key, value)) {
+      return true;
+    }
+    const absl::string_view last = Utf8AsUnicodeChar(key).back().utf8();
+    if (!value.ends_with(last)) {
+      return false;
+    }
+    key.remove_suffix(last.size());
+    value.remove_suffix(last.size());
+  }
+  return false;
+}
+
+// Inserts a candidate that covers all conversion segments before the others.
+// Its key is `key`, because the keys must match the composition when the
+// segments are resized or the conversion is canceled.
+Candidate* InsertWholeCandidate(absl::string_view key, std::string value,
+                                Segments* segments) {
+  const size_t segment_count = segments->conversion_segments_size();
+  const uint16_t lid = segments->conversion_segment(0).candidate(0).lid;
+  const uint16_t rid = segments->conversion_segments().back().candidate(0).rid;
+  Candidate* candidate =
+      segments->mutable_conversion_segment(0)->push_front_candidate();
+  candidate->key = std::string(key);
+  candidate->content_key = candidate->key;
+  candidate->value = std::move(value);
+  candidate->content_value = candidate->value;
+  candidate->lid = lid;
+  candidate->rid = rid;
+  candidate->attributes =
+      Attribute::NO_LEARNING | Attribute::NO_VARIANTS_EXPANSION;
+  candidate->converted_segment_count = segment_count;
+  return candidate;
+}
+
+// Moves or inserts `value` before the other candidates of `segment`.
+void SetFirstCandidate(std::string value, Segment* segment) {
+  if (const std::optional<size_t> index = FindCandidate(*segment, value);
+      index.has_value()) {
+    segment->move_candidate(*index, 0);
+    return;
+  }
+  const uint16_t lid = segment->candidate(0).lid;
+  const uint16_t rid = segment->candidate(0).rid;
+  Candidate* candidate = segment->push_front_candidate();
+  candidate->key = segment->key();
+  candidate->content_key = candidate->key;
+  candidate->value = std::move(value);
+  candidate->content_value = candidate->value;
+  candidate->lid = lid;
+  candidate->rid = rid;
+  candidate->attributes = Attribute::NO_VARIANTS_EXPANSION;
+}
 }  // namespace
+
+void Converter::ApplyEnglish(const ConversionRequest& request,
+                             Segments* segments) const {
+  if (const size_t size = segments->conversion_segments_size(); size > 1) {
+    int rest_len = 0;
+    for (const Segment& segment : segments->conversion_segments().drop(1)) {
+      rest_len += segment.key_len();
+    }
+    if (!ResizeSegment(segments, request, 0, rest_len)) {
+      return;
+    }
+  }
+  const std::string typed = request.composer().GetRawString();
+  const std::optional<EnglishWord> word = LookupEnglishWord(typed);
+  Segment* segment = segments->mutable_conversion_segment(0);
+  SetFirstCandidate(word.has_value() ? std::string(word->value) : typed,
+                    segment);
+  Candidate* candidate = segment->mutable_candidate(0);
+  candidate->attributes |= Attribute::RERANKED;
+  // Lets VariantsRewriter remember that Latin letters are in half width.
+  candidate->attributes &= ~Attribute::NO_VARIANTS_EXPANSION;
+}
+
+void Converter::MaybeApplyNeuralConversion(const ConversionRequest& request,
+                                           Segments* segments) const {
+  if (!request.options().use_neural_conversion ||
+      neural_converter_ == nullptr) {
+    return;
+  }
+  std::vector<std::string> readings;
+  for (const Segment& segment : segments->conversion_segments()) {
+    if (segment.candidates_size() == 0) {
+      return;
+    }
+    readings.emplace_back(segment.key());
+  }
+  if (segments->conversion_segment(0).candidate(0).attributes &
+      Attribute::TYPING_CORRECTION) {
+    return;
+  }
+
+  // The history can be longer than the text of the application, whose length is
+  // limited. If they were different, the history would have been reset.
+  std::string preceding_text = HistorySegmentsToResult(*segments).value;
+  if (!preceding_text.ends_with(request.context().preceding_text())) {
+    preceding_text = request.context().preceding_text();
+  }
+  const std::optional<std::string> conversion =
+      neural_converter_->Convert(request.key(), preceding_text);
+  if (!conversion.has_value()) {
+    return;
+  }
+  std::string value = config::CharacterFormManager::GetCharacterFormManager()
+                          ->ConvertConversionString(*conversion);
+  if (!CanBeReadAs(value, request.key())) {
+    return;
+  }
+  if (request.options().language == ConversionLanguage::JAPANESE &&
+      !HasJapanese(value)) {
+    return;
+  }
+
+  std::optional<std::vector<std::string>> parts = SplitByReadings(
+      value, readings, [&](size_t index, absl::string_view part) {
+        return FindCandidate(segments->conversion_segment(index), part)
+            .has_value();
+      });
+  if (parts.has_value()) {
+    for (size_t i = 0; i < parts->size(); ++i) {
+      Segment* segment = segments->mutable_conversion_segment(i);
+      if (!IsDecidedByUser(*segment) &&
+          !HasSuppressedWord(user_dictionary_, segment->key(), (*parts)[i])) {
+        SetFirstCandidate(std::move((*parts)[i]), segment);
+      }
+    }
+    return;
+  }
+
+  // The segments of the neural network are different, so it is unknown which
+  // words it has.
+  if (!user_dictionary_.HasSuppressedEntries() &&
+      absl::c_none_of(segments->conversion_segments(), IsDecidedByUser)) {
+    InsertWholeCandidate(request.key(), std::move(value), segments);
+  }
+}
 
 void Converter::MaybeInsertTypingCorrection(const ConversionRequest& request,
                                             Segments* segments) const {
@@ -604,6 +803,12 @@ void Converter::MaybeInsertTypingCorrection(const ConversionRequest& request,
   const std::optional<std::string> reading = typing_corrector_.Correct(
       request.composer().GetRawString(), request.key(), options);
   if (!reading.has_value()) {
+    return;
+  }
+  // The user chose Japanese instead of the English word, now or before.
+  if (absl::c_all_of(*reading, absl::ascii_isascii) &&
+      (request.options().language == ConversionLanguage::JAPANESE ||
+       absl::c_all_of(segments->conversion_segments(), IsDecidedByUser))) {
     return;
   }
 
@@ -628,22 +833,12 @@ void Converter::MaybeInsertTypingCorrection(const ConversionRequest& request,
   if (literal->value == corrected->value) {
     return;
   }
-  const size_t segment_count = segments->conversion_segments_size();
-  Candidate* candidate =
-      segments->mutable_conversion_segment(0)->push_front_candidate();
-  // Not the corrected reading, because the keys must match the composition when
-  // the segments are resized or the conversion is canceled.
-  candidate->key = request.key();
-  candidate->content_key = candidate->key;
-  candidate->value = std::move(corrected->value);
-  candidate->content_value = candidate->value;
+  Candidate* candidate = InsertWholeCandidate(
+      request.key(), std::move(corrected->value), segments);
   candidate->lid = corrected->lid;
   candidate->rid = corrected->rid;
   candidate->description = "入力補正";
-  candidate->attributes = Attribute::TYPING_CORRECTION |
-                          Attribute::NO_LEARNING |
-                          Attribute::NO_VARIANTS_EXPANSION;
-  candidate->converted_segment_count = segment_count;
+  candidate->attributes |= Attribute::TYPING_CORRECTION;
 }
 
 bool Converter::ResizeSegmentsByResult(const ConversionRequest& request,

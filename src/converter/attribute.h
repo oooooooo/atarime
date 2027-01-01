@@ -91,7 +91,7 @@ class Attribute {
     SUFFIX_DICTIONARY = 1 << 15,
     // Disables modification and removal in rewriters.
     NO_MODIFICATION = 1 << 16,
-    // Candidate which is reranked by user segment history rewriter.
+    // Candidate which is the first one because the user chose it before.
     USER_SEGMENT_HISTORY_REWRITER = 1 << 17,
     // Keys are expanded in the dictionary lookup. Usually
     // Kana-modifiers are expanded.

@@ -919,11 +919,8 @@ bool UserSegmentHistoryRewriter::Rewrite(const ConversionRequest& request,
 
     absl::c_stable_sort(scores, std::greater<ScoreCandidate>());
     modified |= SortCandidates(request, scores, segment);
-    if (!(segment->candidate(0).attributes &
-          converter::Attribute::BEST_CANDIDATE)) {
-      segment->mutable_candidate(0)->attributes |=
-          converter::Attribute::USER_SEGMENT_HISTORY_REWRITER;
-    }
+    segment->mutable_candidate(0)->attributes |=
+        converter::Attribute::USER_SEGMENT_HISTORY_REWRITER;
   }
   return modified;
 }

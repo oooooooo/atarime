@@ -33,7 +33,9 @@
 #include <cstdint>
 #include <iterator>
 #include <memory>
+#include <optional>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "absl/log/check.h"
@@ -53,6 +55,7 @@
 #include "converter/attribute.h"
 #include "converter/candidate.h"
 #include "converter/converter_mock.h"
+#include "converter/neural_converter_interface.h"
 #include "converter/segments.h"
 #include "data_manager/testing/test_data_manager.h"
 #include "dictionary/pos_matcher.h"
@@ -3076,6 +3079,159 @@ TEST_F(SessionTest, Shortcut) {
     EXPECT_EQ(candidate_window.candidate(1).annotation().shortcut(),
               expected[1]);
   }
+}
+
+class FakeNeuralConverter : public NeuralConverterInterface {
+ public:
+  explicit FakeNeuralConverter(std::string value,
+                               std::string* last_preceding_text = nullptr)
+      : value_(std::move(value)), last_preceding_text_(last_preceding_text) {}
+
+  std::optional<std::string> Convert(
+      absl::string_view reading,
+      absl::string_view preceding_text) const override {
+    if (last_preceding_text_ != nullptr) {
+      *last_preceding_text_ = std::string(preceding_text);
+    }
+    return value_;
+  }
+
+ private:
+  const std::string value_;
+  std::string* const last_preceding_text_;
+};
+
+TEST_F(SessionTest, SpaceShowsNeuralConversionBeforeUsualOne) {
+  engine_->SetNeuralConverter(std::make_shared<FakeNeuralConverter>("渡しの"));
+  Session session(*engine_);
+  InitSessionToPrecomposition(&session);
+
+  commands::Command command;
+  InsertCharacterChars("watasino", &session, &command);
+  SendSpecialKey(commands::KeyEvent::SPACE, &session, &command);
+  EXPECT_PREEDIT("渡しの", command);
+  SendSpecialKey(commands::KeyEvent::SPACE, &session, &command);
+  EXPECT_PREEDIT("私の", command);
+}
+
+TEST_F(SessionTest, NeuralConversionUsesTextCommittedByTyping) {
+  std::string preceding_text;
+  engine_->SetNeuralConverter(
+      std::make_shared<FakeNeuralConverter>("渡しの", &preceding_text));
+  Session session(*engine_);
+  InitSessionToPrecomposition(&session);
+
+  commands::Command command;
+  commands::Context context;
+  context.set_preceding_text("これは");
+  InsertCharacterCharsWithContext("watasino", context, &session, &command);
+  SendSpecialKey(commands::KeyEvent::SPACE, &session, &command);
+  EXPECT_EQ(preceding_text, "これは");
+
+  // The next character commits the conversion.
+  InsertCharacterCharsWithContext("w", context, &session, &command);
+  EXPECT_RESULT("渡しの", command);
+  InsertCharacterCharsWithContext("atasino", context, &session, &command);
+  SendSpecialKey(commands::KeyEvent::SPACE, &session, &command);
+  EXPECT_EQ(preceding_text, "これは渡しの");
+}
+
+TEST_F(SessionTest, SpacesBetweenLanguagesAreCommittedOnce) {
+  Session session(*engine_);
+  InitSessionToPrecomposition(&session);
+  commands::Command command;
+  InsertCharacterChars("DBwohiraku", &session, &command);
+  SendSpecialKey(commands::KeyEvent::SPACE, &session, &command);
+  EXPECT_PREEDIT("DB を開く", command);
+  // Suggestions for the next character are also in the output.
+  InsertCharacterChars("a", &session, &command);
+  EXPECT_RESULT("DB を開く", command);
+}
+
+TEST_F(SessionTest, UndoDeletesSpacesBetweenLanguages) {
+  Session session(*engine_);
+  InitSessionToPrecomposition(&session);
+  commands::Capability capability;
+  capability.set_text_deletion(commands::Capability::DELETE_PRECEDING_TEXT);
+  session.set_client_capability(capability);
+  commands::Command command;
+  InsertCharacterChars("DBwohiraku", &session, &command);
+  SendSpecialKey(commands::KeyEvent::SPACE, &session, &command);
+  SendSpecialKey(commands::KeyEvent::ENTER, &session, &command);
+  EXPECT_RESULT("DB を開く", command);
+  command.Clear();
+  EXPECT_TRUE(session.Undo(&command));
+  EXPECT_EQ(command.output().deletion_range().offset(), -6);
+  EXPECT_EQ(command.output().deletion_range().length(), 6);
+}
+
+TEST_F(SessionTest, SpaceBetweenLanguagesFollowsCommittedSegment) {
+  Session session(*engine_);
+  InitSessionToPrecomposition(&session);
+  commands::Command command;
+  InsertCharacterChars("korehaPDFdesu", &session, &command);
+  SendSpecialKey(commands::KeyEvent::SPACE, &session, &command);
+  const std::string preedit = GetComposition(command);
+  ASSERT_EQ(preedit, "これは PDF です");
+  command.Clear();
+  EXPECT_TRUE(session.CommitSegment(&command));
+  EXPECT_EQ(absl::StrCat(command.output().result().value(),
+                         GetComposition(command)),
+            preedit);
+}
+
+TEST_F(SessionTest, SpacesBetweenLanguagesAreNotAddedToSourceText) {
+  Session session(*engine_);
+  InitSessionToPrecomposition(&session);
+  commands::Command command;
+  commands::Context context;
+  context.set_preceding_text("GitHub");
+  InsertCharacterCharsWithContext("a", context, &session, &command);
+  SendSpecialKey(commands::KeyEvent::ENTER, &session, &command);
+  EXPECT_RESULT(" あ", command);
+
+  SetSendCommandCommand(commands::SessionCommand::CONVERT_REVERSE, &command);
+  command.mutable_input()->mutable_command()->set_text("PDFの");
+  EXPECT_TRUE(session.SendCommand(&command));
+  // The text before it is unknown.
+  EXPECT_FALSE(GetComposition(command).starts_with(' '));
+  SendSpecialKey(commands::KeyEvent::ESCAPE, &session, &command);
+  SendSpecialKey(commands::KeyEvent::ESCAPE, &session, &command);
+  EXPECT_RESULT("PDFの", command);
+}
+
+TEST_F(SessionTest, NeuralConversionWithOtherSegmentsCanBeCommitted) {
+  // "渡" is read as "わたしのな".
+  engine_->SetNeuralConverter(
+      std::make_shared<FakeNeuralConverter>("渡まえは"));
+  Session session(*engine_);
+  InitSessionToPrecomposition(&session);
+
+  commands::Command command;
+  InsertCharacterChars("watasinonamaeha", &session, &command);
+  SendSpecialKey(commands::KeyEvent::SPACE, &session, &command);
+  EXPECT_PREEDIT("渡まえは", command);
+  SendSpecialKey(commands::KeyEvent::ENTER, &session, &command);
+  EXPECT_RESULT("渡まえは", command);
+}
+
+TEST_F(SessionTest, NeuralConversionWithOtherSegmentsCanBeResized) {
+  engine_->SetNeuralConverter(
+      std::make_shared<FakeNeuralConverter>("渡まえは"));
+  Session session(*engine_);
+  InitSessionToPrecomposition(&session);
+
+  commands::Command command;
+  InsertCharacterChars("watasinonamaeha", &session, &command);
+  SendSpecialKey(commands::KeyEvent::SPACE, &session, &command);
+  command.Clear();
+  EXPECT_TRUE(session.SegmentWidthShrink(&command));
+  std::string key;
+  for (const auto& segment : command.output().preedit().segment()) {
+    key += segment.key();
+  }
+  EXPECT_EQ(key, "わたしのなまえは");
+  EXPECT_GT(command.output().preedit().segment_size(), 1);
 }
 
 class SelectCandidateWithAsdfhjklTest : public SessionTest {
