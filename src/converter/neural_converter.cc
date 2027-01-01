@@ -37,6 +37,7 @@
 
 #include <algorithm>
 #include <cstdint>
+#include <cstdlib>  // For setenv().
 #include <cstring>
 #include <memory>
 #include <optional>
@@ -281,6 +282,12 @@ class NeuralConverter::Model {
 
  private:
   bool LoadFiles(const std::string& directory) {
+#ifdef __APPLE__
+    // Otherwise, llama.cpp compiles its programs for the GPU when it is loaded,
+    // which took 26 seconds on GitHub Actions, although the GPU is not used.
+    ::setenv("GGML_METAL_DEVICES", "0", /*overwrite=*/1);
+#endif  // __APPLE__
+
     const std::string model_path = FileUtil::JoinPath(directory, kModelFile);
     if (!FileUtil::FileExists(model_path).ok() || !llama_.Load(directory)) {
       return false;
@@ -297,10 +304,6 @@ class NeuralConverter::Model {
     llama_model_params model_params = llama_.llama_model_default_params();
     model_params.kv_overrides = overrides;
     model_params.n_gpu_layers = 0;
-    // Without this, llama.cpp compiles the programs for the GPU of Mac, which
-    // takes seconds, even if no layer uses it.
-    ggml_backend_dev_t no_gpus[] = {nullptr};
-    model_params.devices = no_gpus;
     // A mapped file could not be replaced by the installer.
     model_params.load_mode = LLAMA_LOAD_MODE_NONE;
     model_ =
