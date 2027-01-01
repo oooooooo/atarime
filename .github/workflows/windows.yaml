@@ -1,20 +1,23 @@
 name: CI for Windows
 # https://github.com/google/mozc/blob/master/docs/build_mozc_in_windows.md
 
-# Run on push, or manually from the Actions tab.
-# Pushing a version tag such as v0.1.0 also publishes the installer to Releases.
+# Run on push to a branch, from release.yaml, or manually from the Actions tab.
 on:
   push:
+    branches:
+      - '**'
     paths-ignore:
       - '**.md'
+  workflow_call:
   workflow_dispatch:
 
 permissions:
   contents: read
 
-# Prevent previous workflows from running.
+# Prevent previous workflows from running. github.workflow is not used, because it
+# is the same for all the workflows that release.yaml calls.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.head_ref || github.ref }}
+  group: windows-${{ github.head_ref || github.ref }}
   cancel-in-progress: true
 
 # Only main saves the large caches. The other branches read them, so that they do
@@ -267,21 +270,3 @@ jobs:
           name: test-logs-${{ runner.os }}-${{ runner.arch }}
           path: test_logs
           if-no-files-found: ignore
-
-  release:
-    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
-    needs: [build_on_x64, test_on_x64]
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    permissions:
-      actions: read
-      contents: write
-
-    steps:
-      - name: Publish the installer
-        env:
-          GH_TOKEN: ${{ github.token }}
-          GH_REPO: ${{ github.repository }}
-        run: |
-          gh run download "$GITHUB_RUN_ID" --name Atarime64_x64.msi
-          gh release create "$GITHUB_REF_NAME" Atarime64.msi --verify-tag --generate-notes

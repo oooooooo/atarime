@@ -1,19 +1,24 @@
 name: CI for macOS
 # https://github.com/google/mozc/blob/master/docs/build_mozc_in_osx.md
 
-# Run on push, or manually from the Actions tab. Only Apple silicon is supported.
+# Run on push to a branch, from release.yaml, or manually from the Actions tab.
+# Only Apple silicon is supported.
 on:
   push:
+    branches:
+      - '**'
     paths-ignore:
       - '**.md'
+  workflow_call:
   workflow_dispatch:
 
 permissions:
   contents: read
 
-# Prevent previous workflows from running.
+# Prevent previous workflows from running. github.workflow is not used, because it
+# is the same for all the workflows that release.yaml calls.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.head_ref || github.ref }}
+  group: macos-${{ github.head_ref || github.ref }}
   cancel-in-progress: true
 
 # Only main saves the large caches. The other branches read them, so that they do

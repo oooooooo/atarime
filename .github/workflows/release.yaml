@@ -1,0 +1,44 @@
+name: Release
+
+# Pushing a version tag such as v0.1.0 publishes the installers to Releases.
+# Running it manually from the Actions tab builds and tests without publishing.
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+# actionlint does not know the syntax that zizmor suggests, "$/.github/...".
+jobs:
+  windows:
+    uses: ./.github/workflows/windows.yaml  # zizmor: ignore[self-repository]
+
+  macos:
+    uses: ./.github/workflows/macos.yaml  # zizmor: ignore[self-repository]
+
+  publish:
+    if: github.event_name == 'push'
+    needs: [windows, macos]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      actions: read
+      contents: write
+
+    steps:
+      - name: Publish the installers
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          gh run download "$GITHUB_RUN_ID" --name Atarime64_x64.msi
+          gh run download "$GITHUB_RUN_ID" --name Atarime_arm64.pkg
+          mv Atarime.pkg Atarime_arm64.pkg
+          gh release create "$GITHUB_REF_NAME" Atarime64.msi Atarime_arm64.pkg --verify-tag --generate-notes

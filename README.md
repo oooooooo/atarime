@@ -7,6 +7,7 @@
 自分用です。GitHub Actions を無料で使うために公開しています。
 
 Atarime は、64 ビット版 Windows 用の日本語入力ソフト（IME）です。
+Apple シリコンの Mac 版もありますが、開発中です。
 [Mozc](https://github.com/google/mozc) から派生しました。
 
 ## 特徴
@@ -53,12 +54,25 @@ IME のオンとオフ：
 
 ## インストール
 
+### Windows
+
 Windows 10 バージョン 1809 以降と、管理者の権限が必要です。
 
 1. [Releases](https://github.com/oooooooo/atarime/releases) から
    `Atarime64.msi` をダウンロードします。
    まだない場合は、[ビルド](#ビルド)してください。
 2. `Atarime64.msi` を開き、Windows が変更の許可を求めたら許可します。
+
+### Mac
+
+Apple シリコンの Mac と、macOS 12 以降が必要です。
+Mozc とは別のアプリとしてインストールされます。
+
+1. [Releases](https://github.com/oooooooo/atarime/releases) から
+   `Atarime_arm64.pkg` をダウンロードして開きます。
+2. Apple の公証を受けていないので、macOS が開くのを止めたら、
+   [Apple の手順](https://support.apple.com/ja-jp/102445)に従って開きます。
+3. インストールが終わったら、ログアウトしてログインし直します。
 
 ## ビルド
 
@@ -70,7 +84,6 @@ Windows 10 バージョン 1809 以降と、管理者の権限が必要です。
 このリポジトリのワークフローがビルドとテストをするのは、
 [Windows の x64 版](.github/workflows/windows.yaml)と、
 [Mac の Apple シリコン版](.github/workflows/macos.yaml)だけです。
-Mac 版は開発中です。Mozc とは別のアプリとしてインストールされます。
 
 ## C++ の検査
 
