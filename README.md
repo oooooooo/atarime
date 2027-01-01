@@ -19,25 +19,23 @@ Atarime は、64 ビット版 Windows 用の日本語入力ソフト（IME）で
 
 入力：
 
-* ローマ字の打ち間違いを、変換のときに 1 か所だけ補正します。
-  たとえば `arigtaou` は「ありがとう」になります。
-  もう一度 Space を押すと、打ったとおりの変換になります。
-* 英単語を、英語と日本語を切り替えずに入力できます。
-  例：`githubnipushsuru` → `GitHub に push する`。
-* ローマ字としても読める英単語は、その 1 語だけを打って Space を押すと、
-  日本語として不自然なら英語になります。
-  ほかの文字と続けて打つと、日本語のままです。
-  例：`issue`（いっすえ）は英語、`sake`（酒）は日本語。
-* 英語と日本語が思ったとおりに分かれないときは、確定する前に `;` を押すと、
-  日本語は英語に、英語は日本語になります。もう一度押すと元に戻ります。
-  Space を押す前でも使えます。確定すると、次からその言語になります。
-  例：`name` → Space →「なめ」→ `;` →「name」。
-* 英語と日本語の間に、半角空白が自動で入ります。
-  空白を打っても結果は同じです。
-  プロパティの「入力補助」タブで、入れないようにもできます。
-  例：`GitHub noso-suko-do` → `GitHub のソースコード`。
-  `Tシャツ` のように英字が 1 文字のときは入りません。
-* Space で入る空白は、既定で半角です。Shift+Space で全角になります。
+| 入力 | 変換後 | 補足 |
+| --- | --- | --- |
+| `arigtaou` Space | ありがとう | ローマ字の打ち間違いを 1 か所だけ補正 |
+| `arigtaou` Space Space | ありg他王 | もう一度 Space で、打ったとおりの変換 |
+| `githubnipushsuru` Space | GitHub に push する | 切り替えずに英語を入力 |
+| `GitHub noso-suko-do` Space | GitHub のソースコード | 空白は打っても打たなくても同じ |
+| `issue` Space | issue | 1 語だけで、日本語として不自然なら英語 |
+| `sake` Space | 酒 | 日本語として自然なら日本語 |
+| `name` Space | なめ | 英語にしたいときは、次の行 |
+| `name` Space `;` | name | `;` で英語と日本語を入れ替え |
+| Space | 半角空白 | 既定の設定のとき |
+| Shift+Space | 全角空白 | |
+
+* `;` は確定する前に押します。Space を押す前でも使えます。
+  もう一度押すと元に戻り、確定すると次からその言語になります。
+* 英語と日本語の間の半角空白は、`Tシャツ` のように英字が 1 文字のときは入りません。
+  プロパティの「入力補助」タブで、いつも入れないようにもできます。
 
 IME のオンとオフ：
 
@@ -78,5 +76,10 @@ Windows の x64 版だけです。
 * 第三者のコードとデータ：
   * [辞書](src/data/dictionary_oss/README.txt)と、そのテストデータ：複数のライセンス
   * [英単語の一覧](src/data/english_words/SCOWL_COPYRIGHT.txt)：SCOWL のライセンス
+  * [zenz-v3.1-small](https://huggingface.co/Miwa-Keita/zenz-v3.1-small-gguf)
+    （変換に使う AI モデル。ビルドのときにダウンロード）：
+    [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/)、作者は Miwa-Keita
+  * [llama.cpp](https://github.com/ggml-org/llama.cpp)
+    （zenz を動かすプログラム。ビルドのときにダウンロード）：MIT License
   * [負荷テストの文](src/data/test/stress_test/sentences.txt)：パブリックドメイン
   * `src/third_party`（ビルドのときにダウンロード）：各フォルダの著作権表示のとおり
