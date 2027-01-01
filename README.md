@@ -4,27 +4,12 @@
 >
 > — voluntas「[自作 IME に切り替えた](https://voluntas.ghost.io/jisaku-ime/)」
 
-自分用です。GitHub Actions を無料で使うために公開しています。
-
-Atarime は、日本語と英語の間で Space を押すだけで、IME を切り替えずに
-両方を入力できる日本語入力ソフト（IME）です。
+Atarime は、日本語と英語の間に Space を入れる人向けの IME です。
 
 `kyouha` Space `github` Space `ni` Space `push` Space `suru` Space
 → 今日は GitHub に push する
 
-64 ビット版 Windows で動きます。
-Apple シリコンの Mac 版もありますが、開発中です。
-[Mozc](https://github.com/google/mozc) から派生しました。
-
 ## 特徴
-
-候補の選択：
-
-* `1`〜`9` で候補を選びます。
-* プロパティで「候補選択ショートカット」を「ホームポジション」にすると、
-  `a s d f h j k` で 1〜7 件目、`la ls ld lf lh lj lk ll` で 8〜15 件目を選べます。
-  候補が出ている間は、これらの文字から次の言葉を打ち始められません。
-* 絵文字は語が 9 件並んだあとに出るので、語が絵文字に隠れません。
 
 入力：
 
@@ -48,10 +33,14 @@ Apple シリコンの Mac 版もありますが、開発中です。
 
 IME のオンとオフ：
 
-* キー設定が MS-IME のとき、Ctrl+Space で切り替わります。
-* Ctrl+右 Win でオン、Ctrl+左 Win でオフになります。
-* Chrome のアドレスバーと、設定で登録したアプリでは、自動でオフになります。
-  Windows Terminal は最初から登録されています。
+| 操作 | IME | 補足 |
+| --- | --- | --- |
+| Ctrl+Space | オンとオフを切り替え | キー設定が MS-IME のとき |
+| Ctrl+右 Win | オン | |
+| Ctrl+左 Win | オフ | |
+| Chrome のアドレスバーに移動 | 自動でオフ | |
+| 登録したアプリに移動 | 自動でオフ | Windows Terminal は最初から登録済み |
+
 * キーとアプリは、プロパティの「IME オン/オフ」タブで変えられます。
   変更は、そのあと起動したアプリから有効になります。
 
