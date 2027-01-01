@@ -19,17 +19,17 @@ python3 build_tools/update_deps.py
 python3 build_tools/build_qt.py --release --confirm_license
 
 bazelisk build package --config release_build
-open bazel-bin/mac/Mozc.pkg
+open bazel-bin/mac/Atarime.pkg
 ```
 
 💡 With the above build steps, the target CPU architecture of the binaries in
-`Mozc.pkg` is the same as the CPU architecture of the build environment. That
-is, if you build Mozc on arm64 environment, `Mozc.pkg` contains arm64 binaries.
+`Atarime.pkg` is the same as the CPU architecture of the build environment. That
+is, if you build Mozc on arm64 environment, `Atarime.pkg` contains arm64 binaries.
 See the
 ["how to specify target CPU architectures"](#how-to-specify-target-cpu-architectures)
 section below about how to do cross build.
 
-💡 You can also download `Mozc.pkg` from GitHub Actions. Check
+💡 You can also download `Atarime.pkg` from GitHub Actions. Check
 [Build with GitHub Actions](#build-with-github-actions) for details.
 
 ## Setup
@@ -121,7 +121,7 @@ brew install cmake
 
 ```
 bazelisk build package --config release_build
-open bazel-bin/mac/Mozc.pkg
+open bazel-bin/mac/Atarime.pkg
 ```
 
 #### How to specify target CPU architectures
@@ -131,7 +131,7 @@ To build an Intel64 macOS binary regardless of the host CPU architecture.
 ```
 python3 build_tools/build_qt.py --release --debug --confirm_license --macos_cpus=x64_64
 bazelisk build package --config release_build --macos_cpus=x64_64
-open bazel-bin/mac/Mozc.pkg
+open bazel-bin/mac/Atarime.pkg
 ```
 
 To build a Universal macOS Binary both x86_64 and arm64.
@@ -139,7 +139,7 @@ To build a Universal macOS Binary both x86_64 and arm64.
 ```
 python3 build_tools/build_qt.py --release --debug --confirm_license --macos_cpus=x86_64,arm64
 bazelisk build package --config release_build --macos_cpus=x86_64,arm64
-open bazel-bin/mac/Mozc.pkg
+open bazel-bin/mac/Atarime.pkg
 ```
 
 ### Unit tests
@@ -180,8 +180,8 @@ install Mozc with your own commit as follows.
 2.  Push a new commit to your own fork.
 3.  Click "Actions" tab on your fork.
 4.  Wait until the action triggered with your commit succeeds.
-5.  Download `Mozc.pkg` from the action result page.
-6.  Install `Mozc.pkg`.
+5.  Download `Atarime.pkg` from the action result page.
+6.  Install `Atarime.pkg`.
 
 Files in the GitHub Actions page remain available up to 90 days.
 

@@ -39,9 +39,12 @@ inline constexpr char kVersionRewriterVersionPrefix[] = "GoogleJapaneseInput-";
 #else  // GOOGLE_JAPANESE_INPUT_BUILD
 inline constexpr char kProductNameInEnglish[] = "Mozc";
 // The name shown to the user. kProductNameInEnglish is not changed to this
-// because it also names the folders of the program and the user profile.
+// because it also names the folders of the program and the user profile on
+// Windows.
 inline constexpr char kDisplayNameInEnglish[] = "Atarime";
-#define kProductPrefix "Mozc"
+// Used only on Apple platforms, where the names of the files must differ from
+// Mozc.
+#define kProductPrefix "Atarime"
 inline constexpr char kVersionRewriterVersionPrefix[] = "Atarime-";
 #endif  // GOOGLE_JAPANESE_INPUT_BUILD
 
@@ -139,7 +142,7 @@ inline constexpr char kMozcTool[] = kProductPrefix "Tool.app";
 #ifdef GOOGLE_JAPANESE_INPUT_BUILD
 inline constexpr char kEventPathPrefix[] = "GoogleJapaneseInput.event.";
 #else   // GOOGLE_JAPANESE_INPUT_BUILD
-inline constexpr char kEventPathPrefix[] = "Mozc.event.";
+inline constexpr char kEventPathPrefix[] = "Atarime.event.";
 #endif  // GOOGLE_JAPANESE_INPUT_BUILD
 #else   // __linux__ including __ANDROID__
 inline constexpr char kMozcServerName[] = "mozc_server";

@@ -39,7 +39,7 @@ load(
 )
 load(
     "//:config.bzl",
-    "BRANDING",
+    "MACOS_APP_NAME",
     "MACOS_BUNDLE_ID_PREFIX",
     "MACOS_CODESIGN_IDENTITY_INSTALLER_RELEASE",
     "MACOS_CODESIGN_IDENTITY_INSTALLER_TESTING",
@@ -103,7 +103,7 @@ mozc_macos_application(
     ),
     app_icons = ["//data/images/mac:product_icon.icns"],
     bundle_id = MACOS_BUNDLE_ID_PREFIX,
-    bundle_name = BRANDING,
+    bundle_name = MACOS_APP_NAME,
     infoplists = ["Info.plist"],
     resources = [
         "//data/images/mac:direct.tiff",
@@ -339,7 +339,7 @@ mozc_macos_application(
     bundle_name = "Uninstall" +
                   mozc_select(
                       default = "GoogleJapaneseInput",
-                      oss = "Mozc",
+                      oss = MACOS_APP_NAME,
                       prod = "GoogleJapaneseInput",
                   ),
     infoplists = ["Uninstaller/Info.plist"],
@@ -499,7 +499,7 @@ mozc_py_binary(
 genrule(
     name = "package",
     srcs = [":package_files"],
-    outs = ["Mozc.pkg"],
+    outs = [MACOS_APP_NAME + ".pkg"],
     cmd = "$(location :build_package) --input $(location :package_files)" +
           " --output $@" +
           ' --codesign_identity "' + CODESIGN_IDENTITY_INSTALLER_SELECT + '"' +
@@ -527,7 +527,7 @@ genrule(
         ":keystone_install",
         ":package",
     ],
-    outs = ["Mozc.dmg"],
+    outs = [MACOS_APP_NAME + ".dmg"],
     cmd = " ".join([
         "$(location //build_tools:build_diskimage_mac)",
         "--output $@",
@@ -536,7 +536,7 @@ genrule(
     ]) +
     # mozc_select cannot be in join, as it's treated as a function rather than a string.
     mozc_select(
-        default = " --volname Mozc",
+        default = " --volname " + MACOS_APP_NAME,
         prod = " --volname GoogleJapaneseInput",
     ),
     exec_compatible_with = ["@platforms//os:macos"],
@@ -550,7 +550,7 @@ genrule(
 genrule(
     name = "diskimage_signed",
     srcs = [":diskimage"],
-    outs = ["Mozc_signed.dmg"],
+    outs = [MACOS_APP_NAME + "_signed.dmg"],
     cmd = " ".join([
         "cp $(location :diskimage) $@ &&",
         "chmod u+w $@ &&",
@@ -562,7 +562,7 @@ genrule(
     ]) +
     # mozc_select cannot be in join, as it's treated as a function rather than a string.
     mozc_select(
-        default = " --identifier Mozc",
+        default = " --identifier " + MACOS_APP_NAME,
         prod = " --identifier GoogleJapaneseInput",
     ) + ' --sign "' + CODESIGN_IDENTITY_SELECT + '"' + " $@",
     exec_compatible_with = ["@platforms//os:macos"],

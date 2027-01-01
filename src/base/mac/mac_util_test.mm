@@ -52,6 +52,14 @@ TEST(MacUtil, GetOSVersion) {
 }
 
 #if TARGET_OS_OSX
+TEST(MacUtil, DoesNotShareNamesWithMozc) {
+  // With the names of Mozc, installing Atarime would replace Mozc.
+  EXPECT_EQ(MacUtil::GetLabelForSuffix("Converter"),
+            "io.github.oooooooo.inputmethod.Japanese.Converter");
+  EXPECT_EQ(MacUtil::GetServerDirectory(),
+            "/Library/Input Methods/Atarime.app/Contents/Resources");
+}
+
 TEST(MacUtil, IsSuppressSuggestionWindow) {
   EXPECT_FALSE(MacUtil::IsSuppressSuggestionWindow("", ""));
   EXPECT_FALSE(MacUtil::IsSuppressSuggestionWindow("", "Test"));
