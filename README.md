@@ -89,6 +89,16 @@ Mozc から変えた行だけを、コミットしていない変更も含めて
 * clang-tidy：バグになりやすい書き方を表示します。
   Linux でコンパイルできない `src/win32` と `src/gui` は対象外です。
 
+## GitHub での検査
+
+push すると、次の検査が動きます。
+
+* [Lint](.github/workflows/lint.yaml)：
+  * actionlint と zizmor：ワークフローの書き間違いと脆弱性
+  * betterleaks：Mozc より後のコミットに入った、パスワードやトークン
+* [CodeQL](.github/workflows/codeql.yaml)：コードの脆弱性。
+  `main` への push だけで動き、リポジトリが非公開の間は動きません。
+
 ## ライセンス
 
 * Mozc のコード：[BSD 3-Clause License](LICENSE)（Copyright 2010-2026 Google LLC）
