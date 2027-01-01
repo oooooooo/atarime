@@ -74,9 +74,6 @@ constexpr bool GetPlatformSpecificDefaultEmojiSetting() {
   return port::IsApplicationBuild() && !port::IsAndroid();
 }
 
-constexpr Config::SelectionShortcut kDefaultSelectionShortcut =
-    Config::SHORTCUT_ASDFHJKL;
-
 constexpr Config::FundamentalCharacterForm kDefaultSpaceCharacterForm =
     Config::FUNDAMENTAL_HALF_WIDTH;
 
@@ -85,7 +82,6 @@ constexpr absl::string_view kDefaultImeOffApp = "WindowsTerminal.exe";
 Config CreateDefaultConfig() {
   Config config;
   config.set_session_keymap(ConfigHandler::GetDefaultKeyMap());
-  config.set_selection_shortcut(kDefaultSelectionShortcut);
   config.set_space_character_form(kDefaultSpaceCharacterForm);
   config.mutable_ime_off_apps()->add_process_names(kDefaultImeOffApp);
 
@@ -143,9 +139,6 @@ void NormalizeConfig(Config* config) {
   // Initialize platform specific configuration.
   if (config->session_keymap() == Config::NONE) {
     config->set_session_keymap(ConfigHandler::GetDefaultKeyMap());
-  }
-  if (!config->has_selection_shortcut()) {
-    config->set_selection_shortcut(kDefaultSelectionShortcut);
   }
   if (!config->has_space_character_form()) {
     config->set_space_character_form(kDefaultSpaceCharacterForm);
