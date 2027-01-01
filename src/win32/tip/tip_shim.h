@@ -37,8 +37,16 @@
 
 #include <string>
 
+#include "base/win32/com_implements.h"
+
 namespace mozc {
 namespace win32 {
+
+// Without this declaration, a class of this interface in another file defines
+// the function again.
+template <>
+bool IsIIDOf<ITfTextInputProcessorEx>(REFIID riid);
+
 namespace tsf {
 
 // Finds and loads the cores. A core is a DLL that has the text service.
