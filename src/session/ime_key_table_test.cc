@@ -77,13 +77,11 @@ TEST(ImeKeyTableTest, ListsKeysThatTurnImeOnOrOff) {
 }
 
 TEST(ImeKeyTableTest, PredefinedKeyMapsHaveCtrlWin) {
-  for (const auto keymap : {config::Config::MSIME, config::Config::ATOK,
-                            config::Config::KOTOERI}) {
+  for (const auto keymap :
+       {config::Config::MSIME, config::Config::ATOK, config::Config::KOTOERI}) {
     const auto keys = GetImeKeys(LoadKeyMap(keymap));
-    EXPECT_THAT(keys,
-                Contains(ImeKey{"Ctrl RightWin", ImeKeyAction::kTurnOn}));
-    EXPECT_THAT(keys,
-                Contains(ImeKey{"Ctrl LeftWin", ImeKeyAction::kTurnOff}));
+    EXPECT_THAT(keys, Contains(ImeKey{"Ctrl RightWin", ImeKeyAction::kTurnOn}));
+    EXPECT_THAT(keys, Contains(ImeKey{"Ctrl LeftWin", ImeKeyAction::kTurnOff}));
   }
   EXPECT_THAT(GetImeKeys(LoadKeyMap(config::Config::MSIME)),
               Contains(ImeKey{"Ctrl Space", ImeKeyAction::kToggle}));
@@ -144,8 +142,8 @@ TEST(ImeKeyTableTest, SetReplacesEverythingTheKeyDid) {
 
 TEST(ImeKeyTableTest, RemoveKeepsOtherCommandsOfTheKey) {
   const std::string other = "Composition\tHiragana\tCompositionModeHiragana\n";
-  EXPECT_EQ(RemoveImeKey(
-                kHeader + other + "DirectInput\tHiragana\tIMEOn\n", "Hiragana"),
+  EXPECT_EQ(RemoveImeKey(kHeader + other + "DirectInput\tHiragana\tIMEOn\n",
+                         "Hiragana"),
             kHeader + other);
 }
 

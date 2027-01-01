@@ -49,8 +49,8 @@ TEST(WordSpacingTest, AddsSpacesAroundLatinWords) {
 
 TEST(WordSpacingTest, DoesNotAddUnneededSpaces) {
   for (const char* text :
-       {"これは DB です", "「DB」、DB。", "Tシャツ", "2027年1月", "GitHub・DB", "Hello, World",
-        "日本語", "DB　です"}) {
+       {"これは DB です", "「DB」、DB。", "Tシャツ", "2027年1月", "GitHub・DB",
+        "Hello, World", "日本語", "DB　です"}) {
     EXPECT_EQ(AddSpacesBetweenLanguages("", text), text);
   }
 }

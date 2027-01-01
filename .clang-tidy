@@ -6,5 +6,6 @@ Checks: >
   performance-*,
   -bugprone-easily-swappable-parameters,
   -bugprone-narrowing-conversions,
-  -bugprone-signed-bitwise
+  -bugprone-signed-bitwise,
+  -performance-enum-size
 WarningsAsErrors: '*'

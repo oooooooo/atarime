@@ -135,15 +135,15 @@ std::vector<ImeKey> GetImeKeys(absl::string_view table) {
       it->action = ImeKeyAction::kToggle;
     }
   }
-  absl::c_sort(keys, [](const ImeKey& a, const ImeKey& b) {
-    return a.key < b.key;
-  });
+  absl::c_sort(keys,
+               [](const ImeKey& a, const ImeKey& b) { return a.key < b.key; });
   return keys;
 }
 
 std::string SetImeKey(absl::string_view table, absl::string_view key,
                       ImeKeyAction action) {
-  std::string result = RemoveRules(table, key, [](const Rule&) { return true; });
+  std::string result =
+      RemoveRules(table, key, [](const Rule&) { return true; });
   if (result.empty()) {
     result = kHeader;
   }

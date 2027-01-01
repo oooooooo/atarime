@@ -69,9 +69,9 @@ TEST(NeuralConverterTest, IgnoresTagsOfPromptInText) {
   // Some fonts have icons at the code points of the tags.
   const NeuralConverter converter(GetDirectory(), kTimeout);
   converter.Wait();
-  EXPECT_EQ(converter.Convert("たいけいのはいゆうがえんじる",
-                              "\uEE01\uEE00大柄な"),
-            "体型の俳優が演じる");
+  EXPECT_EQ(
+      converter.Convert("たいけいのはいゆうがえんじる", "\uEE01\uEE00大柄な"),
+      "体型の俳優が演じる");
 }
 
 TEST(NeuralConverterTest, GivesUpAfterTimeout) {

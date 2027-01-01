@@ -3175,9 +3175,9 @@ TEST_F(SessionTest, SpaceBetweenLanguagesFollowsCommittedSegment) {
   ASSERT_EQ(preedit, "これは PDF です");
   command.Clear();
   EXPECT_TRUE(session.CommitSegment(&command));
-  EXPECT_EQ(absl::StrCat(command.output().result().value(),
-                         GetComposition(command)),
-            preedit);
+  EXPECT_EQ(
+      absl::StrCat(command.output().result().value(), GetComposition(command)),
+      preedit);
 }
 
 TEST_F(SessionTest, SpacesBetweenLanguagesAreNotAddedToSourceText) {
@@ -4227,8 +4227,8 @@ TEST_F(SessionTest, CtrlSpaceTogglesIme) {
 }
 
 TEST_F(SessionTest, CtrlWinTurnsImeOnAndOff) {
-  for (const auto keymap : {config::Config::MSIME, config::Config::ATOK,
-                            config::Config::KOTOERI}) {
+  for (const auto keymap :
+       {config::Config::MSIME, config::Config::ATOK, config::Config::KOTOERI}) {
     config::Config config = config::ConfigHandler::DefaultConfig();
     config.set_session_keymap(keymap);
 

@@ -146,6 +146,8 @@ struct LlamaFunctions {
 #undef MOZC_FIND
   }
 
+// A name cannot be declared in parentheses.
+// NOLINTNEXTLINE(bugprone-macro-parentheses)
 #define MOZC_DECLARE(name) decltype(::name)* name = nullptr
   MOZC_DECLARE(ggml_backend_load_all_from_path);
   MOZC_DECLARE(llama_batch_get_one);
@@ -183,9 +185,8 @@ std::u32string ToPromptText(absl::string_view text) {
 std::string MakePrompt(absl::string_view reading,
                        absl::string_view preceding_text) {
   // Only the line of the cursor.
-  std::u32string context =
-      ToPromptText(preceding_text.substr(preceding_text.find_last_of("\r\n") +
-                                         1));
+  std::u32string context = ToPromptText(
+      preceding_text.substr(preceding_text.find_last_of("\r\n") + 1));
   if (context.size() > kMaxPrecedingTextSize) {
     context.erase(0, context.size() - kMaxPrecedingTextSize);
   }
@@ -250,9 +251,9 @@ class NeuralConverter::Model {
     std::string result;
     for (int size = prompt_size; size <= max_size; ++size) {
       if (absl::Now() >= deadline ||
-          llama_.llama_decode(context_, llama_.llama_batch_get_one(
-                                            tokens.data(), tokens.size())) !=
-              0) {
+          llama_.llama_decode(
+              context_,
+              llama_.llama_batch_get_one(tokens.data(), tokens.size())) != 0) {
         return std::nullopt;
       }
       const float* logits = llama_.llama_get_logits_ith(context_, -1);
@@ -302,8 +303,7 @@ class NeuralConverter::Model {
     }
     vocab_ = llama_.llama_model_get_vocab(model_);
 
-    llama_context_params context_params =
-        llama_.llama_context_default_params();
+    llama_context_params context_params = llama_.llama_context_default_params();
     context_params.n_ctx = kContextSize;
     context_params.n_batch = kContextSize;
     context_params.n_ubatch = kContextSize;

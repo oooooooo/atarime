@@ -24,6 +24,8 @@ _NOT_ON_LINUX = ('src/win32/', 'src/gui/')
 # The same as compiler_gcc_like in src/.bazelrc.
 _COMPILER_FLAGS = ('-xc++', '-std=c++20', '-funsigned-char')
 _EXTERNAL_INCLUDES = (
+    '+http_archive+llama_cpp/ggml/include',
+    '+http_archive+llama_cpp/include',
     'abseil-cpp+',
     'googletest+/googlemock/include',
     'googletest+/googletest/include',

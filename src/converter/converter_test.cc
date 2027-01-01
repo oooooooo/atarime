@@ -4412,9 +4412,8 @@ TEST_F(ConverterNeuralConversionTest, UsesPrecedingText) {
   Convert(*converter, "わたしのなまえは", &segments);
   ASSERT_TRUE(converter->CommitSegmentValue(&segments, 0, 0));
   ASSERT_TRUE(converter->CommitSegmentValue(&segments, 1, 0));
-  converter->FinishConversion(ConvReq("わたしのなまえは",
-                                      ConversionRequest::CONVERSION),
-                              &segments);
+  converter->FinishConversion(
+      ConvReq("わたしのなまえは", ConversionRequest::CONVERSION), &segments);
 
   std::string preceding_text;
   converter->SetNeuralConverter(
@@ -4496,9 +4495,8 @@ TEST_F(ConverterNeuralConversionTest, ChosenCandidateIsPreferred) {
 
   ASSERT_TRUE(converter->CommitSegmentValue(&segments, 0, 1));
   ASSERT_TRUE(converter->CommitSegmentValue(&segments, 1, 0));
-  converter->FinishConversion(ConvReq("わたしのなまえは",
-                                      ConversionRequest::CONVERSION),
-                              &segments);
+  converter->FinishConversion(
+      ConvReq("わたしのなまえは", ConversionRequest::CONVERSION), &segments);
 
   Segments again;
   Convert(*converter, "わたしのなまえは", &again);
@@ -4639,8 +4637,7 @@ TEST_F(ConverterTypingCorrectionTest, CorrectionIsPreferredToNeuralNetwork) {
 }
 
 TEST_F(ConverterTypingCorrectionTest, JapaneseIsPreferredToNeuralNetwork) {
-  converter_->SetNeuralConverter(
-      std::make_unique<FakeNeuralConverter>("name"));
+  converter_->SetNeuralConverter(std::make_unique<FakeNeuralConverter>("name"));
   Segments segments;
   Convert("watashinonamaeha", config::Config::default_instance(),
           {.use_typing_correction = true,

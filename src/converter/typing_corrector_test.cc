@@ -211,9 +211,11 @@ TEST_F(TypingCorrectorTest, FindsWholeEnglishWordUnnaturalAsJapanese) {
   EXPECT_EQ(Correct("menu", "めぬ"), "menu");
   EXPECT_EQ(Correct("message", "めっさげ"), "message");
   for (const auto& [romaji, key] :
-       std::vector<std::pair<std::string, std::string>>{
-           {"sake", "さけ"}, {"sore", "それ"}, {"made", "まで"},
-           {"node", "ので"}, {"some", "そめ"}}) {
+       std::vector<std::pair<std::string, std::string>>{{"sake", "さけ"},
+                                                        {"sore", "それ"},
+                                                        {"made", "まで"},
+                                                        {"node", "ので"},
+                                                        {"some", "そめ"}}) {
     EXPECT_EQ(Correct(romaji, key), std::nullopt) << romaji;
   }
 }
@@ -280,8 +282,7 @@ TEST_F(TypingCorrectorTest, FindsJapaneseBetweenSpaces) {
   const auto correct = [&](absl::string_view romaji) {
     return Correct(romaji, romaji);
   };
-  EXPECT_EQ(correct("GitHub noso-suko-dodesu."),
-            "GitHub のそーすこーどです。");
+  EXPECT_EQ(correct("GitHub noso-suko-dodesu."), "GitHub のそーすこーどです。");
   EXPECT_EQ(correct("PDF wo hiraku"), "PDF をひらく");
   EXPECT_EQ(correct("Google docs ni kaku"), "Google docs にかく");
   EXPECT_EQ(correct("GitHub to PDF wokaku"), "GitHub と PDF をかく");
@@ -295,9 +296,9 @@ TEST_F(TypingCorrectorTest, FindsJapaneseBetweenSpaces) {
 TEST_F(TypingCorrectorTest, KeepsEnglishSentences) {
   for (const absl::string_view text :
        {"Hello, World", "Go to the page", "I have a pen", "GitHub no",
-        "I made it",  "What is your name?", "Go (see page)",
-        "I think they're here", "Wait ... what",
-        "Toyota Corolla", "Thank you so much"}) {
+        "I made it", "What is your name?", "Go (see page)",
+        "I think they're here", "Wait ... what", "Toyota Corolla",
+        "Thank you so much"}) {
     EXPECT_EQ(Correct(text, text), std::nullopt) << text;
   }
 }

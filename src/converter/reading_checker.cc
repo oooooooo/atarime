@@ -80,8 +80,7 @@ bool CanBeReadAs(absl::string_view value, absl::string_view reading) {
     std::vector<bool> next_ends(kana.size() + 1, false);
     // Some characters are not read, like the zeros of "1000".
     const bool can_be_silent = IsNumberOrLatinLetter(c);
-    const size_t max_size =
-        IsKanji(c) || can_be_silent ? kMaxReadingSize : 0;
+    const size_t max_size = IsKanji(c) || can_be_silent ? kMaxReadingSize : 0;
     for (size_t begin = 0; begin <= kana.size(); ++begin) {
       if (!ends[begin]) {
         continue;

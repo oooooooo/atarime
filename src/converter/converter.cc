@@ -163,10 +163,9 @@ bool IsValidSegments(const ConversionRequest& request,
 
 // Moves Japanese candidates to the first if all segments are in English.
 void PreferJapanese(Segments* segments) {
-  const bool is_english =
-      absl::c_none_of(segments->conversion_segments(), [](const Segment& s) {
-        return HasJapanese(s.candidate(0).value);
-      });
+  const bool is_english = absl::c_none_of(
+      segments->conversion_segments(),
+      [](const Segment& s) { return HasJapanese(s.candidate(0).value); });
   for (Segment& segment : segments->conversion_segments()) {
     if (is_english) {
       for (size_t i = 0; i < segment.candidates_size(); ++i) {
@@ -615,8 +614,8 @@ std::string ToHalfWidthLatinLetters(absl::string_view reading,
                                     std::string value) {
   bool is_after_letter = false;
   for (const char& c : reading) {
-    is_after_letter = absl::ascii_isalpha(c) ||
-                      (is_after_letter && absl::ascii_ispunct(c));
+    is_after_letter =
+        absl::ascii_isalpha(c) || (is_after_letter && absl::ascii_ispunct(c));
     if (is_after_letter) {
       const absl::string_view letter(&c, 1);
       absl::StrReplaceAll(

@@ -55,8 +55,7 @@ TEST(ImeOffPolicyTest, AppCanBeTypedInShorterOrLongerForm) {
   EXPECT_EQ(ToProcessName("Code.exe"), "Code.exe");
   EXPECT_EQ(ToProcessName(" Code "), "Code.exe");
   EXPECT_EQ(ToProcessName("Code.EXE"), "Code.EXE");
-  EXPECT_EQ(ToProcessName("\"C:\\Program Files\\App\\Code.exe\""),
-            "Code.exe");
+  EXPECT_EQ(ToProcessName("\"C:\\Program Files\\App\\Code.exe\""), "Code.exe");
   EXPECT_EQ(ToProcessName("C:/App/Code.exe"), "Code.exe");
   EXPECT_EQ(ToProcessName("  "), "");
   EXPECT_EQ(ToProcessName("C:\\App\\"), "");

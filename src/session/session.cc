@@ -2800,8 +2800,10 @@ void Session::Output(commands::Command* command) {
   const bool adds_spaces = context_->GetConfig().add_space_between_languages();
   if (output->has_result() && !has_old_result) {
     if (adds_spaces) {
-      output->mutable_result()->set_value(AddSpacesBetweenLanguages(
-          *preceding_text, output->result().value()));
+      // clang-tidy does not know that mutable_result() never returns null.
+      // NOLINTNEXTLINE(clang-analyzer-core.CallAndMessage)
+      output->mutable_result()->set_value(
+          AddSpacesBetweenLanguages(*preceding_text, output->result().value()));
     }
     preceding_text->append(output->result().value());
   }

@@ -221,8 +221,8 @@ bool EngineConverter::SwitchLanguage(const composer::Composer& composer,
     GetConversion(0, segments_.conversion_segments_size(), &conversion);
     is_english = !converter::HasJapanese(conversion);
   }
-  new_preferences.language = is_english ? ConversionLanguage::JAPANESE
-                                        : ConversionLanguage::ENGLISH;
+  new_preferences.language =
+      is_english ? ConversionLanguage::JAPANESE : ConversionLanguage::ENGLISH;
   return Convert(composer, context, new_preferences);
 }
 

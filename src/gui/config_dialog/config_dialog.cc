@@ -839,9 +839,7 @@ void ConfigDialog::AddImeOffApp() {
   imeOffAppsList->setCurrentRow(imeOffAppsList->count() - 1);
 }
 
-void ConfigDialog::RemoveImeOffApp() {
-  delete imeOffAppsList->currentItem();
-}
+void ConfigDialog::RemoveImeOffApp() { delete imeOffAppsList->currentItem(); }
 
 void ConfigDialog::UpdateImeKeysTable() {
   const std::vector<keymap::ImeKey> ime_keys =

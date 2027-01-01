@@ -98,9 +98,9 @@ TEST(SplitByReadingsTest, PrefersKnownWords) {
 }
 
 TEST(SplitByReadingsTest, DoesNotGuess) {
-  EXPECT_EQ(SplitByReadings("東京都知事", {"とうきょうと", "ちじ"},
-                            IsNeverKnown),
-            std::nullopt);
+  EXPECT_EQ(
+      SplitByReadings("東京都知事", {"とうきょうと", "ちじ"}, IsNeverKnown),
+      std::nullopt);
 }
 
 TEST(SplitByReadingsTest, DoesNotSplitKanji) {

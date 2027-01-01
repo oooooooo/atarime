@@ -730,8 +730,8 @@ bool IsEnglishBetweenSpaces(absl::string_view word) {
 }
 
 // After an uppercase letter, the Space key does not convert but inserts a
-// space. Returns the reading, like "GitHub のほん" for "GitHub no honn", if some
-// of the words are surely Japanese.
+// space. Returns the reading, like "GitHub のほん" for "GitHub no honn", if
+// some of the words are surely Japanese.
 std::optional<std::string> FindJapaneseBetweenSpaces(
     const engine::Modules& modules, const ConversionOptions& options,
     absl::string_view romaji, absl::string_view key) {
