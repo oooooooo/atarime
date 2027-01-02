@@ -197,14 +197,18 @@ NSString *CurrentModeId() {
   return mode_id;
 }
 
-// Chromium gives this attribute only for the fields in web pages.
+// Chromium gives this attribute only for the fields in web pages. Before a field
+// gets the focus, macOS returns a default list with another name of it.
 bool IsPageField(id client) {
-  return [[client validAttributesForMarkedText] containsObject:NSMarkedClauseSegmentAttributeName];
+  NSArray *attributes = [client validAttributesForMarkedText];
+  return [attributes containsObject:NSMarkedClauseSegmentAttributeName] ||
+         [attributes containsObject:@"NSMarkedClauseSegmentAttributeName"];
 }
 
 bool ShouldTurnOffIme(id client) {
   NSString *bundle_id = [client bundleIdentifier];
   return [bundle_id isEqualToString:@"com.apple.Terminal"] ||
+         [bundle_id isEqualToString:@"com.superlogical.rex"] ||
          ([bundle_id isEqualToString:@"com.google.Chrome"] && !IsPageField(client));
 }
 
@@ -261,6 +265,7 @@ void LogProbe(const char *event, id controller, id client, CompositionMode mode)
   cursorPosition_ = -1;
   mode_ = mozc::commands::DIRECT;
   suppressSuggestion_ = false;
+  turnOffOnSetValue_ = false;
   yenSignCharacter_ = mozc::config::Config::YEN_SIGN;
   mozcRenderer_ = mozc::renderer::RendererClient::Create();
   mozcClient_ = mozc::client::ClientFactory::NewClient();
@@ -329,15 +334,9 @@ void LogProbe(const char *event, id controller, id client, CompositionMode mode)
   }
   [self handleConfig];
   LogProbe("activate", self, sender, mode_);
-  if (ShouldTurnOffIme(sender)) {
-    NSString *roman = [NSString stringWithUTF8String:kRomanModeId.data()];
-    // Selecting the same mode again makes Chromium activate the IME repeatedly.
-    if (![CurrentModeId() isEqualToString:roman]) {
-      [self switchMode:mozc::commands::DIRECT client:sender];
-      [sender selectInputMode:roman];
-      LogProbe("turned off", self, sender, mode_);
-    }
-  }
+  // macOS sets the mode of the previous field after this, so the IME is turned off
+  // in setValue:forTag:client:.
+  turnOffOnSetValue_ = ShouldTurnOffIme(sender);
 
   // Sets this controller as the active controller to receive messages from the renderer process.
   [gRendererReceiver setCurrentController:self];
@@ -367,6 +366,10 @@ void LogProbe(const char *event, id controller, id client, CompositionMode mode)
   }
   DLOG(INFO) << kProductNameInEnglish << " client (" << self << "): deactivated";
   LogProbe("deactivate", self, sender, mode_);
+  turnOffOnSetValue_ = false;
+  [NSObject cancelPreviousPerformRequestsWithTarget:self
+                                           selector:@selector(selectRomanMode)
+                                             object:nil];
   DLOG(INFO) << "sender bundleID: " << clientBundle_;
   [super deactivateServer:sender];
 }
@@ -390,6 +393,14 @@ void LogProbe(const char *event, id controller, id client, CompositionMode mode)
     new_mode = mozc::commands::DIRECT;
   }
 
+  if (turnOffOnSetValue_) {
+    turnOffOnSetValue_ = false;
+    if (new_mode != mozc::commands::DIRECT) {
+      new_mode = mozc::commands::DIRECT;
+      // Selecting a mode here would call this method again before it returns.
+      [self performSelector:@selector(selectRomanMode) withObject:nil afterDelay:0];
+    }
+  }
   [self switchMode:new_mode client:sender];
   LogProbe("setValue", self, sender, mode_);
   [self handleConfig];
@@ -397,6 +408,11 @@ void LogProbe(const char *event, id controller, id client, CompositionMode mode)
 }
 
 #pragma mark internal methods
+
+- (void)selectRomanMode {
+  [[self client] selectInputMode:[NSString stringWithUTF8String:kRomanModeId.data()]];
+  LogProbe("turned off", self, [self client], mode_);
+}
 
 - (void)handleConfig {
   // Get the config and set client-side behaviors
@@ -936,6 +952,7 @@ void LogProbe(const char *event, id controller, id client, CompositionMode mode)
     if (!imkClientForTest_) {
       LogProbe("key", self, sender, mode_);
     }
+    turnOffOnSetValue_ = false;
     NSTimeInterval currentTime = [[NSDate date] timeIntervalSince1970];
     const NSTimeInterval elapsedTime = currentTime - lastKeyDownTime_;
     const bool isDoubleTap = ([event keyCode] == lastKeyCode_) &&

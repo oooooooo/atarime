@@ -75,6 +75,9 @@
   /** |suppressSuggestion_| indicates whether to suppress the suggestion. */
   bool suppressSuggestion_;
 
+  /** |turnOffOnSetValue_| is true until macOS sets the mode of a field where the IME is off. */
+  bool turnOffOnSetValue_;
+
   /** |keyCodeMap_| manages the mapping between Mac key code and mozc key events. */
   KeyCodeMap *keyCodeMap_;
 
