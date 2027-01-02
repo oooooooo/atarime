@@ -43,6 +43,9 @@ namespace {
 
 constexpr NSTimeInterval kPermissionCheckInterval = 1.0;
 
+// Any value other than 0, which the keys pressed by the user have.
+constexpr int64_t kCommandKeyEventMarker = 0x41544152;
+
 CFMachPortRef g_event_tap = nullptr;
 
 // The Command key that is held down, unless another key or the mouse was used after it.
@@ -55,9 +58,7 @@ bool IsJapaneseKeyboard(CGEventRef event) {
 
 void PostKey(CGKeyCode key_code) {
   for (const bool is_down : {true, false}) {
-    CGEventRef event = CGEventCreateKeyboardEvent(nullptr, key_code, is_down);
-    CGEventSetFlags(event, CGEventFlags{});
-    CGEventSetIntegerValueField(event, kCGEventSourceUserData, kCommandKeyEventMarker);
+    CGEventRef event = CreateEventForCommandKey(key_code, is_down);
     CGEventPost(kCGHIDEventTap, event);
     CFRelease(event);
   }
@@ -126,6 +127,19 @@ void StartMonitoring() {
 }
 
 }  // namespace
+
+CGEventRef CreateEventForCommandKey(CGKeyCode key_code, bool is_down) {
+  CGEventRef event = CGEventCreateKeyboardEvent(nullptr, key_code, is_down);
+  CGEventSetFlags(event, CGEventFlags{});
+  CGEventSetIntegerValueField(event, kCGEventSourceUserData, kCommandKeyEventMarker);
+  return event;
+}
+
+bool IsEventForCommandKey(NSEvent *event) {
+  CGEventRef cg_event = [event CGEvent];
+  return cg_event != nullptr && CGEventGetIntegerValueField(cg_event, kCGEventSourceUserData) ==
+                                    kCommandKeyEventMarker;
+}
 
 void StartCommandKeyMonitor() {
   NSDictionary *options = @{(__bridge NSString *)kAXTrustedCheckOptionPrompt : @YES};

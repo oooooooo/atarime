@@ -30,13 +30,17 @@
 #ifndef MOZC_MAC_COMMAND_KEY_MONITOR_H_
 #define MOZC_MAC_COMMAND_KEY_MONITOR_H_
 
-#include <cstdint>
+#import <Cocoa/Cocoa.h>
 
 namespace mozc::mac {
 
-// The value of kCGEventSourceUserData of the keys that are sent for the Command
-// keys, which tells them from the keys that the user pressed.
-inline constexpr int64_t kCommandKeyEventMarker = 0x41544152;
+// Returns the Eisu or Kana key to send for a Command key. The caller has to
+// release it.
+CGEventRef CreateEventForCommandKey(CGKeyCode key_code, bool is_down);
+
+// Returns true if `event` was made by CreateEventForCommandKey(), not by a key
+// of a Japanese keyboard.
+bool IsEventForCommandKey(NSEvent *event);
 
 // Sends the Eisu key when the left Command key is pressed alone, and the Kana
 // key when the right one is pressed alone. Japanese keyboards are ignored,

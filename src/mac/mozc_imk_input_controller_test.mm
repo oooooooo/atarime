@@ -386,8 +386,7 @@ BOOL SendKeyEvent(unsigned short keyCode, MozcImkInputController *controller, Mo
 // Sends the Eisu or Kana key that is made from a Command key.
 BOOL SendKeyEventOfCommandKey(CGKeyCode keyCode, MozcImkInputController *controller,
                               MockClient *client) {
-  CGEventRef cgEvent = CGEventCreateKeyboardEvent(nullptr, keyCode, true);
-  CGEventSetIntegerValueField(cgEvent, kCGEventSourceUserData, mac::kCommandKeyEventMarker);
+  CGEventRef cgEvent = mac::CreateEventForCommandKey(keyCode, /*is_down=*/true);
   NSEvent *event = [NSEvent eventWithCGEvent:cgEvent];
   CFRelease(cgEvent);
   return [controller handleEvent:event client:client];

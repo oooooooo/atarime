@@ -147,11 +147,6 @@ absl::string_view GetModeId(CompositionMode mode) {
   }
 }
 
-bool IsSentForCommandKey(NSEvent *event) {
-  return CGEventGetIntegerValueField([event CGEvent], kCGEventSourceUserData) ==
-         mozc::mac::kCommandKeyEventMarker;
-}
-
 bool CanOpenLink(absl::string_view bundle_id) {
   // Should not open links during screensaver.
   return bundle_id != "com.apple.securityagent";
@@ -840,7 +835,7 @@ bool CanSurroundingText(absl::string_view bundle_id) {
     // The range began in the middle of a character such as an emoji.
     precedingString = [precedingString substringFromIndex:1];
   }
-  // This is null if the text has a broken character.
+  // This is null if the application gives a half of such a character.
   const char *precedingText = [precedingString UTF8String];
   if (precedingText != nullptr) {
     context->set_preceding_text(precedingText);
@@ -872,7 +867,8 @@ bool CanSurroundingText(absl::string_view bundle_id) {
     NSTimeInterval currentTime = [[NSDate date] timeIntervalSince1970];
     const NSTimeInterval elapsedTime = currentTime - lastKeyDownTime_;
     const bool isDoubleTap = ([event keyCode] == lastKeyCode_) &&
-                             (elapsedTime < kDoubleTapInterval) && !IsSentForCommandKey(event);
+                             (elapsedTime < kDoubleTapInterval) &&
+                             !mozc::mac::IsEventForCommandKey(event);
     lastKeyDownTime_ = currentTime;
     lastKeyCode_ = [event keyCode];
 
