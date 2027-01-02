@@ -90,16 +90,18 @@ UINT __stdcall FixupConfigFilePermission(MSIHANDLE msi_handle);
 // these data explicitly to CustomCationData.
 UINT __stdcall SaveCustomActionData(MSIHANDLE msi_handle);
 
-// Renames the installed files that running programs have loaded. Otherwise,
-// Windows Installer spends about a minute on finding the programs.
 UINT __stdcall FindOldAtarime(MSIHANDLE msi_handle);
 
-UINT __stdcall UnregisterOldTip(MSIHANDLE msi_handle);
+UINT __stdcall RequestImportOfOldProfile(MSIHANDLE msi_handle);
 
 UINT __stdcall ImportOldProfile(MSIHANDLE msi_handle);
 
 UINT __stdcall ReplaceOldTip(MSIHANDLE msi_handle);
 
+UINT __stdcall UnregisterOldTip(MSIHANDLE msi_handle);
+
+// Renames the installed files that running programs have loaded. Otherwise,
+// Windows Installer spends about a minute on finding the programs.
 UINT __stdcall RenameFilesInUse(MSIHANDLE msi_handle);
 
 // A rollback custom action for RenameFilesInUse.

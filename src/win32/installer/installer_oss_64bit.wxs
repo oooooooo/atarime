@@ -226,6 +226,7 @@
     <CustomAction Id="RestoreServiceState" DllEntry="RestoreServiceState" Impersonate="no" Execute="deferred" Return="ignore" BinaryRef="mozc_installer_helper.dll" />
     <CustomAction Id="StopCacheServiceForRollback" DllEntry="StopCacheService" Impersonate="no" Execute="rollback" Return="ignore" BinaryRef="mozc_installer_helper.dll" />
     <CustomAction Id="FindOldAtarime" DllEntry="FindOldAtarime" BinaryRef="mozc_installer_helper.dll" />
+    <CustomAction Id="RequestImportOfOldProfile" DllEntry="RequestImportOfOldProfile" Impersonate="no" Execute="commit" Return="ignore" BinaryRef="mozc_installer_helper.dll" />
     <CustomAction Id="UnregisterOldTip" DllEntry="UnregisterOldTip" Impersonate="no" Execute="commit" Return="ignore" BinaryRef="mozc_installer_helper.dll" />
     <CustomAction Id="ImportOldProfile" DllEntry="ImportOldProfile" Impersonate="yes" Execute="commit" Return="ignore" BinaryRef="mozc_installer_helper.dll" />
     <CustomAction Id="ReplaceOldTip" DllEntry="ReplaceOldTip" Impersonate="yes" Execute="commit" Return="ignore" BinaryRef="mozc_installer_helper.dll" />
@@ -287,15 +288,20 @@
       <Custom Action="EnsureAllApplicationPackagesPermisssions" Before="InitialInstallationCommit" Condition="(NOT (REMOVE=&quot;ALL&quot;))" />
       <Custom Action="InitialInstallationCommit" Before="FixupConfigFilePermission" Condition="(NOT (REMOVE=&quot;ALL&quot;)) AND (NOT UPGRADING)" />
       <!--
-        The uninstaller of the old version leaves the registration of the IME when it runs during an
-        update. Applications start the converter after EnableTipProfile, so the profile is copied
-        before that.
+        Applications start the converter after EnableTipProfile, so the profile is copied before
+        that.
       -->
-      <Custom Action="UnregisterOldTip" Before="ImportOldProfile" Condition="OLDATARIME" />
+      <Custom Action="RequestImportOfOldProfile" Before="ImportOldProfile" Condition="OLDATARIME" />
       <Custom Action="ImportOldProfile" Before="FixupConfigFilePermission" Condition="OLDATARIME" />
       <Custom Action="FixupConfigFilePermission" Before="EnableTipProfile" Condition="NOT (REMOVE=&quot;ALL&quot;)" />
       <Custom Action="EnableTipProfile" Before="ReplaceOldTip" Condition="(NOT (REMOVE=&quot;ALL&quot;)) AND (NOT UPGRADING)" />
-      <Custom Action="ReplaceOldTip" Before="InstallFinalize" Condition="OLDATARIME" />
+      <!--
+        The uninstaller of the old version leaves the registration of the IME when it runs during an
+        update. ReplaceOldTip comes first, because Windows does not remove an unregistered IME from
+        the list of the user.
+      -->
+      <Custom Action="ReplaceOldTip" Before="UnregisterOldTip" Condition="OLDATARIME" />
+      <Custom Action="UnregisterOldTip" Before="InstallFinalize" Condition="OLDATARIME" />
     </InstallExecuteSequence>
 
     <StandardDirectory Id="ProgramFilesFolder">

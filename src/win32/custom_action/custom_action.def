@@ -11,9 +11,10 @@ EXPORTS
     ShowNote
     SaveCustomActionData
     FindOldAtarime
-    UnregisterOldTip
+    RequestImportOfOldProfile
     ImportOldProfile
     ReplaceOldTip
+    UnregisterOldTip
     RenameFilesInUse
     RenameFilesInUseRollback
     RestoreServiceState

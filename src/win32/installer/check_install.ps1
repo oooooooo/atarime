@@ -25,6 +25,8 @@ $profiles = Join-Path $env:USERPROFILE 'AppData\LocalLow'
 $mozcTip = '{10A67BC8-22FA-4A59-90DC-2546652C56BF}'
 $atarimeTip = '{275DCF4C-ED87-4B6C-97F2-D9424EE1A750}'
 # Mozc and Atarime both write this value, because the programs have the same name.
+# Windows keeps it while one of them is installed, because the component has the
+# same ID in both 64-bit installers.
 $sysProcs = 'SYSTEM\CurrentControlSet\Control\Terminal Server\SysProcs'
 $failures = [Collections.Generic.List[string]]::new()
 
@@ -122,7 +124,7 @@ Set-Content "$work\mozc.wxs" @"
 "@
 dotnet tool restore
 if ($LASTEXITCODE -ne 0) { throw "dotnet tool restore: exit code $LASTEXITCODE" }
-dotnet tool run wix build "$work\mozc.wxs" -o "$work\mozc.msi"
+dotnet tool run wix build "$work\mozc.wxs" -arch x64 -o "$work\mozc.msi"
 if ($LASTEXITCODE -ne 0) { throw "wix build: exit code $LASTEXITCODE" }
 Invoke-Msi '/i' "$work\mozc.msi"
 $mozcTipKeys = Test-Tip $mozcTip

@@ -623,7 +623,7 @@ UINT __stdcall FindOldAtarime(MSIHANDLE msi_handle) {
   if (products.empty()) {
     return ERROR_SUCCESS;
   }
-  // The old IME is no longer in the list of the user when ReplaceOldTip runs.
+  // EnableTipProfile may change the default before ReplaceOldTip runs.
   const bool is_default = mozc::win32::UninstallHelper::IsDefaultTip(
       mozc::win32::kOldTextService, mozc::win32::kOldProfile);
   if (!SetProperty(msi_handle, L"OLDATARIME", products) ||
@@ -635,11 +635,8 @@ UINT __stdcall FindOldAtarime(MSIHANDLE msi_handle) {
 }
 
 // [Return='ignore', Execute='commit']
-UINT __stdcall UnregisterOldTip(MSIHANDLE msi_handle) {
+UINT __stdcall RequestImportOfOldProfile(MSIHANDLE msi_handle) {
   DEBUG_BREAK_FOR_DEBUGGER();
-  UnregisterTextService(mozc::win32::kOldTextService);
-  // ImportOldProfile and the converter read this. It is here because they run
-  // without the administrative privileges.
   return mozc::win32::RequestImportOfOldProfile() ? ERROR_SUCCESS
                                                   : ERROR_INSTALL_FAILURE;
 }
@@ -665,5 +662,12 @@ UINT __stdcall ReplaceOldTip(MSIHANDLE msi_handle) {
   mozc::win32::UninstallHelper::ReplaceOldTip(
       mozc::win32::kOldTextService, mozc::win32::kOldProfile,
       GetProperty(msi_handle, L"CustomActionData") == L"default");
+  return ERROR_SUCCESS;
+}
+
+// [Return='ignore', Execute='commit']
+UINT __stdcall UnregisterOldTip(MSIHANDLE msi_handle) {
+  DEBUG_BREAK_FOR_DEBUGGER();
+  UnregisterTextService(mozc::win32::kOldTextService);
   return ERROR_SUCCESS;
 }
