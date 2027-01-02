@@ -78,11 +78,13 @@ test:linux_env   --test_tag_filters=-nolinux
 
 ## macOS specific options
 build:macos_env --build_tag_filters=-nomac --objccopt "-fsigned-char"
+# The label shown in the About dialog.
+build:macos_env --workspace_status_command="python3 build_tools/build_label.py"
 test:macos_env   --test_tag_filters=-nomac
 
 ## Windows specific options
 common:windows_env --enable_runfiles
-# The label shown in the menu of the tray icon.
+# The label shown in the menu of the tray icon and in the About dialog.
 build:windows_env --workspace_status_command="python build_tools/build_label.py"
 build:windows_env --build_tag_filters=-nowin
 test:windows_env   --test_tag_filters=-nowin

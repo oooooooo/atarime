@@ -50,18 +50,25 @@ load("//build_tools:embed_file.bzl", "mozc_embed_file")
 
 package(default_visibility = ["//:__subpackages__"])
 
+# Only these platforms set --workspace_status_command in .bazelrc.
+_BUILD_LABEL_COMPATIBLE_WITH = select({
+    "@platforms//os:macos": [],
+    "@platforms//os:windows": [],
+    "//conditions:default": ["@platforms//:incompatible"],
+})
+
 build_label_header(
     name = "build_label_h",
     out = "build_label.h",
-    tags = MOZC_TAGS.WIN_ONLY,
-    target_compatible_with = ["@platforms//os:windows"],
+    tags = ["nolinux"],
+    target_compatible_with = _BUILD_LABEL_COMPATIBLE_WITH,
 )
 
 mozc_cc_library(
     name = "build_label",
     hdrs = [":build_label.h"],
-    tags = MOZC_TAGS.WIN_ONLY,
-    target_compatible_with = ["@platforms//os:windows"],
+    tags = ["nolinux"],
+    target_compatible_with = _BUILD_LABEL_COMPATIBLE_WITH,
 )
 
 mozc_cc_library(

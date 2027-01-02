@@ -41,9 +41,9 @@
 #include "base/version.h"
 #include "gui/base/util.h"
 
-#ifdef _WIN32
+#if defined(_WIN32) || defined(__APPLE__)
 #include "base/build_label.h"
-#endif  // _WIN32
+#endif  // _WIN32 || __APPLE__
 
 namespace mozc {
 namespace gui {
@@ -99,14 +99,14 @@ AboutDialog::AboutDialog(QWidget *parent)
   window_palette.setColor(QPalette::WindowText, QColor(0, 0, 0));
   setPalette(window_palette);
   setAutoFillBackground(true);
-#ifdef _WIN32
+#if defined(_WIN32) || defined(__APPLE__)
   version_label->setText(QString::fromWCharArray(kBuildLabel) + " (Mozc " +
                          QString::fromStdString(Version::GetMozcVersion()) +
                          ")");
-#else   // _WIN32
+#else   // _WIN32 || __APPLE__
   std::string version_info = "(" + Version::GetMozcVersion() + ")";
   version_label->setText(QLatin1String(version_info.c_str()));
-#endif  // _WIN32
+#endif  // _WIN32 || __APPLE__
   GuiUtil::ReplaceWidgetLabels(this);
 
   QPalette palette;
