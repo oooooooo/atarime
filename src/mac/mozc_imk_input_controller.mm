@@ -34,6 +34,7 @@
 #import <InputMethodKit/IMKInputController.h>
 #import <InputMethodKit/IMKServer.h>
 
+#include <os/log.h>
 #include <unistd.h>
 
 #include <cstdint>
@@ -177,6 +178,43 @@ bool CanSurroundingText(absl::string_view bundle_id) {
   // because calling attributedSubstringFromRange to it is very heavy.
   return bundle_id != "com.evernote.Evernote";
 }
+
+// PROBE: not for release. Records only names of applications, modes and
+// attributes, never what the user typed.
+os_log_t ProbeLog() {
+  static os_log_t log = os_log_create("io.github.oooooooo.atarime.probe", "focus");
+  return log;
+}
+
+NSString *CurrentModeId() {
+  TISInputSourceRef source = TISCopyCurrentKeyboardInputSource();
+  if (source == nullptr) {
+    return nil;
+  }
+  NSString *mode_id =
+      [(__bridge NSString *)TISGetInputSourceProperty(source, kTISPropertyInputModeID) copy];
+  CFRelease(source);
+  return mode_id;
+}
+
+// Chromium gives this attribute only for the fields in web pages.
+bool IsPageField(id client) {
+  return [[client validAttributesForMarkedText] containsObject:NSMarkedClauseSegmentAttributeName];
+}
+
+bool ShouldTurnOffIme(id client) {
+  NSString *bundle_id = [client bundleIdentifier];
+  return [bundle_id isEqualToString:@"com.apple.Terminal"] ||
+         ([bundle_id isEqualToString:@"com.google.Chrome"] && !IsPageField(client));
+}
+
+void LogProbe(const char *event, id controller, id client, CompositionMode mode) {
+  os_log(ProbeLog(),
+         "%{public}s ctl=%{public}p app=%{public}@ mode=%{public}d system=%{public}@ "
+         "attributes=%{public}@",
+         event, (__bridge void *)controller, [client bundleIdentifier], static_cast<int>(mode),
+         CurrentModeId(), [[client validAttributesForMarkedText] componentsJoinedByString:@","]);
+}
 }  // namespace
 
 @implementation MozcImkInputController
@@ -290,6 +328,16 @@ bool CanSurroundingText(absl::string_view bundle_id) {
     mozcRenderer_->ExecCommand(rendererCommand_);
   }
   [self handleConfig];
+  LogProbe("activate", self, sender, mode_);
+  if (ShouldTurnOffIme(sender)) {
+    NSString *roman = [NSString stringWithUTF8String:kRomanModeId.data()];
+    // Selecting the same mode again makes Chromium activate the IME repeatedly.
+    if (![CurrentModeId() isEqualToString:roman]) {
+      [self switchMode:mozc::commands::DIRECT client:sender];
+      [sender selectInputMode:roman];
+      LogProbe("turned off", self, sender, mode_);
+    }
+  }
 
   // Sets this controller as the active controller to receive messages from the renderer process.
   [gRendererReceiver setCurrentController:self];
@@ -318,6 +366,7 @@ bool CanSurroundingText(absl::string_view bundle_id) {
     mozcRenderer_->ExecCommand(clearCommand);
   }
   DLOG(INFO) << kProductNameInEnglish << " client (" << self << "): deactivated";
+  LogProbe("deactivate", self, sender, mode_);
   DLOG(INFO) << "sender bundleID: " << clientBundle_;
   [super deactivateServer:sender];
 }
@@ -342,6 +391,7 @@ bool CanSurroundingText(absl::string_view bundle_id) {
   }
 
   [self switchMode:new_mode client:sender];
+  LogProbe("setValue", self, sender, mode_);
   [self handleConfig];
   [super setValue:value forTag:tag client:sender];
 }
@@ -883,6 +933,9 @@ bool CanSurroundingText(absl::string_view bundle_id) {
   // see:
   // http://www.google.com/support/forum/p/ime/thread?tid=3aafb74ff71a1a69&hl=ja&fid=3aafb74ff71a1a690004aa3383bc9f5d
   if ([event type] == NSEventTypeKeyDown) {
+    if (!imkClientForTest_) {
+      LogProbe("key", self, sender, mode_);
+    }
     NSTimeInterval currentTime = [[NSDate date] timeIntervalSince1970];
     const NSTimeInterval elapsedTime = currentTime - lastKeyDownTime_;
     const bool isDoubleTap = ([event keyCode] == lastKeyCode_) &&
