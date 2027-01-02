@@ -50,6 +50,7 @@
 #import "mac/command_key_monitor.h"
 #import "mac/renderer_receiver.h"
 
+#include "absl/algorithm/container.h"
 #include "absl/log/log.h"
 #include "absl/strings/string_view.h"
 #include "base/const.h"
@@ -177,6 +178,35 @@ bool CanSurroundingText(absl::string_view bundle_id) {
   // because calling attributedSubstringFromRange to it is very heavy.
   return bundle_id != "com.evernote.Evernote";
 }
+
+// True from when another input source, such as ABC, is selected until this IME gets a mode.
+bool gOtherSourceSelected = false;
+
+bool IsThisImeSelected() {
+  TISInputSourceRef source = TISCopyCurrentKeyboardInputSource();
+  if (source == nullptr) {
+    return false;
+  }
+  NSString *bundle_id =
+      (__bridge NSString *)TISGetInputSourceProperty(source, kTISPropertyBundleID);
+  const bool result = [bundle_id isEqualToString:[[NSBundle mainBundle] bundleIdentifier]];
+  CFRelease(source);
+  return result;
+}
+
+// Chromium gives this attribute only to the fields in web pages. Before a field gets the focus,
+// macOS returns a default list, which has the name of the constant instead of its value.
+bool IsPageField(id client) {
+  NSArray<NSString *> *attributes = [client validAttributesForMarkedText];
+  return [attributes containsObject:NSMarkedClauseSegmentAttributeName] ||
+         [attributes containsObject:@"NSMarkedClauseSegmentAttributeName"];
+}
+
+bool ShouldTurnOffIme(absl::string_view bundle_id, id client,
+                      const Config::ImeOffApps &ime_off_apps) {
+  return absl::c_linear_search(ime_off_apps.process_names(), bundle_id) ||
+         (bundle_id == "com.google.Chrome" && !IsPageField(client));
+}
 }  // namespace
 
 @implementation MozcImkInputController
@@ -200,6 +230,25 @@ bool CanSurroundingText(absl::string_view bundle_id) {
   mozcRenderer_ = std::move(newRenderer);
 }
 
++ (void)selectedInputSourceChanged:(NSNotification *)notification {
+  // This is not reset when this IME is selected, because macOS notifies that before it sets the
+  // mode.
+  if (!IsThisImeSelected()) {
+    gOtherSourceSelected = true;
+  }
+}
+
++ (void)observeSelectedInputSource {
+  static dispatch_once_t once;
+  dispatch_once(&once, ^{
+    [[NSDistributedNotificationCenter defaultCenter]
+        addObserver:self
+           selector:@selector(selectedInputSourceChanged:)
+               name:(__bridge NSString *)kTISNotifySelectedKeyboardInputSourceChanged
+             object:nil];
+  });
+}
+
 #pragma mark object init/dealloc
 // Initializer designated in IMKInputController. see:
 // https://developer.apple.com/documentation/inputmethodkit/imkinputcontroller?language=objc
@@ -212,6 +261,7 @@ bool CanSurroundingText(absl::string_view bundle_id) {
   } else {
     self = [super initWithServer:server delegate:delegate client:inputClient];
     imkClientForTest_ = nil;
+    [MozcImkInputController observeSelectedInputSource];
   }
   if (!self) {
     return self;
@@ -223,6 +273,7 @@ bool CanSurroundingText(absl::string_view bundle_id) {
   cursorPosition_ = -1;
   mode_ = mozc::commands::DIRECT;
   suppressSuggestion_ = false;
+  turnOffOnSetValue_ = false;
   yenSignCharacter_ = mozc::config::Config::YEN_SIGN;
   mozcRenderer_ = mozc::renderer::RendererClient::Create();
   mozcClient_ = mozc::client::ClientFactory::NewClient();
@@ -281,15 +332,17 @@ bool CanSurroundingText(absl::string_view bundle_id) {
 // https://developer.apple.com/documentation/inputmethodkit/imkstatesetting?language=objc
 
 - (void)activateServer:(id)sender {
-  if (imkClientForTest_) {
-    return;
+  // The superclass needs a server, which the unit tests do not have.
+  if (!imkClientForTest_) {
+    [super activateServer:sender];
   }
-  [super activateServer:sender];
   [self setupClientBundle:sender];
   if (rendererCommand_.visible() && mozcRenderer_) {
     mozcRenderer_->ExecCommand(rendererCommand_);
   }
   [self handleConfig];
+  // The IME is not turned off here, because macOS sets the mode of the previous field after this.
+  turnOffOnSetValue_ = ShouldTurnOffIme(clientBundle_, sender, imeOffApps_);
 
   // Sets this controller as the active controller to receive messages from the renderer process.
   [gRendererReceiver setCurrentController:self];
@@ -306,9 +359,8 @@ bool CanSurroundingText(absl::string_view bundle_id) {
 }
 
 - (void)deactivateServer:(id)sender {
-  if (imkClientForTest_) {
-    return;
-  }
+  turnOffOnSetValue_ = false;
+  [self cancelDelayedSwitchDisplayMode];
 
   RendererCommand clearCommand;
   clearCommand.set_type(RendererCommand::UPDATE);
@@ -319,7 +371,9 @@ bool CanSurroundingText(absl::string_view bundle_id) {
   }
   DLOG(INFO) << kProductNameInEnglish << " client (" << self << "): deactivated";
   DLOG(INFO) << "sender bundleID: " << clientBundle_;
-  [super deactivateServer:sender];
+  if (!imkClientForTest_) {
+    [super deactivateServer:sender];
+  }
 }
 
 - (NSUInteger)recognizedEvents:(id)sender {
@@ -330,10 +384,6 @@ bool CanSurroundingText(absl::string_view bundle_id) {
 
 // This method is called when a user changes the input mode.
 - (void)setValue:(id)value forTag:(long)tag client:(id)sender {
-  if (imkClientForTest_) {
-    return;
-  }
-
   CompositionMode new_mode = [value isKindOfClass:[NSString class]]
                                  ? GetCompositionMode([value UTF8String])
                                  : mozc::commands::DIRECT;
@@ -341,9 +391,19 @@ bool CanSurroundingText(absl::string_view bundle_id) {
     new_mode = mozc::commands::DIRECT;
   }
 
-  [self switchMode:new_mode client:sender];
+  // If the user has just chosen this IME, for example with Ctrl+Space, it stays on.
+  const bool chosen_by_user = std::exchange(gOtherSourceSelected, false);
+  const bool turn_off = std::exchange(turnOffOnSetValue_, false) && !chosen_by_user &&
+                        new_mode != mozc::commands::DIRECT;
+  [self switchMode:turn_off ? mozc::commands::DIRECT : new_mode client:sender];
+  if (turn_off) {
+    // Selecting a mode here would call this method again before it returns.
+    [self performSelector:@selector(switchDisplayMode) withObject:nil afterDelay:0];
+  }
   [self handleConfig];
-  [super setValue:value forTag:tag client:sender];
+  if (!imkClientForTest_) {
+    [super setValue:value forTag:tag client:sender];
+  }
 }
 
 #pragma mark internal methods
@@ -362,6 +422,7 @@ bool CanSurroundingText(absl::string_view bundle_id) {
   }
   [keyCodeMap_ setInputMode:input_mode];
   yenSignCharacter_ = config.yen_sign_character();
+  imeOffApps_ = config.mac_ime_off_apps();
 
   if (config.use_japanese_layout()) {
     // Apple does not have "Japanese" layout actually -- here sets
@@ -449,7 +510,14 @@ bool CanSurroundingText(absl::string_view bundle_id) {
   mode_ = new_mode;
 }
 
+- (void)cancelDelayedSwitchDisplayMode {
+  [NSObject cancelPreviousPerformRequestsWithTarget:self
+                                           selector:@selector(switchDisplayMode)
+                                             object:nil];
+}
+
 - (void)switchDisplayMode {
+  [self cancelDelayedSwitchDisplayMode];
   if (!CanDisplayModeSwitch(clientBundle_)) {
     return;
   }
@@ -883,6 +951,8 @@ bool CanSurroundingText(absl::string_view bundle_id) {
   // see:
   // http://www.google.com/support/forum/p/ime/thread?tid=3aafb74ff71a1a69&hl=ja&fid=3aafb74ff71a1a690004aa3383bc9f5d
   if ([event type] == NSEventTypeKeyDown) {
+    // A mode that is set after typing is what the user has chosen.
+    turnOffOnSetValue_ = false;
     NSTimeInterval currentTime = [[NSDate date] timeIntervalSince1970];
     const NSTimeInterval elapsedTime = currentTime - lastKeyDownTime_;
     const bool isDoubleTap = ([event keyCode] == lastKeyCode_) &&

@@ -347,6 +347,32 @@ TEST_F(ConfigHandlerTest, ImeOffAppsAreWindowsTerminalUntilChanged) {
               ::testing::IsEmpty());
 }
 
+TEST_F(ConfigHandlerTest, ImeOffAppsOfMacAreTerminalsUntilChanged) {
+  ConfigHandler::SetConfigFileNameForTesting(
+      "memory://mac_ime_off_apps_test.db");
+  const auto terminals =
+      ::testing::ElementsAre("com.apple.Terminal", "com.superlogical.rex");
+  EXPECT_THAT(ConfigHandler::DefaultConfig().mac_ime_off_apps().process_names(),
+              terminals);
+
+  // Saved by a version that had only the list of Windows.
+  Config config;
+  config.mutable_ime_off_apps()->add_process_names("WindowsTerminal.exe");
+  ConfigHandler::SetConfig(config);
+  ConfigHandler::Reload();
+  EXPECT_THAT(
+      ConfigHandler::GetSharedConfig()->mac_ime_off_apps().process_names(),
+      terminals);
+
+  // Removing every application must not bring the default back.
+  config.mutable_mac_ime_off_apps()->clear_process_names();
+  ConfigHandler::SetConfig(config);
+  ConfigHandler::Reload();
+  EXPECT_THAT(
+      ConfigHandler::GetSharedConfig()->mac_ime_off_apps().process_names(),
+      ::testing::IsEmpty());
+}
+
 TEST_F(ConfigHandlerTest, SpaceIsHalfWidthUntilChanged) {
   ConfigHandler::SetConfigFileNameForTesting("memory://space_test.db");
   EXPECT_EQ(ConfigHandler::GetSharedConfig()->space_character_form(),

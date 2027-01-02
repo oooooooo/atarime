@@ -766,6 +766,16 @@
     </message>
     <message>
         <location filename="config_dialog.cc"/>
+        <source>Choose a running application.</source>
+        <translation>起動中のアプリを選んでください。</translation>
+    </message>
+    <message>
+        <location filename="config_dialog.cc"/>
+        <source>Address bar of Chrome always turns off the IME.</source>
+        <translation>Chrome のアドレスバーでは、登録しなくてもオフになります。</translation>
+    </message>
+    <message>
+        <location filename="config_dialog.cc"/>
         <source>Choose a running application, or type the name of its .exe file.</source>
         <translation>起動中のアプリを選ぶか、アプリの .exe ファイルの名前を入力してください。</translation>
     </message>

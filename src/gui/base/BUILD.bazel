@@ -32,6 +32,8 @@ load(
     "MOZC_TAGS",
     "mozc_cc_library",
     "mozc_cc_test",
+    "mozc_objc_library",
+    "mozc_objc_test",
     "mozc_select",
 )
 load(
@@ -139,6 +141,23 @@ mozc_cc_library(
         "@com_google_absl//absl/log",
         "@com_google_absl//absl/strings:resize_and_overwrite",
         "@com_microsoft_wil//:wil",
+    ],
+)
+
+mozc_objc_library(
+    name = "mac_app_util",
+    srcs = ["mac_app_util.mm"],
+    hdrs = ["mac_app_util.h"],
+    sdk_frameworks = ["AppKit"],
+)
+
+mozc_objc_test(
+    name = "mac_app_util_test",
+    size = "small",
+    srcs = ["mac_app_util_test.mm"],
+    deps = [
+        ":mac_app_util",
+        "//testing:gunit_main_objc",
     ],
 )
 

@@ -378,6 +378,11 @@ message Config {
   // numbers.
   optional bool add_space_between_languages = 1001 [default = true];
 
+  // The same as ime_off_apps, for macOS. process_names are bundle identifiers.
+  // e.g. "com.apple.Terminal". This is not ime_off_apps, because that has been
+  // saved with the default of Windows on macOS too.
+  optional ImeOffApps mac_ime_off_apps = 1002;
+
   //////////////////////////////////////////////////////////////
   //
   // Cloud (300-319)

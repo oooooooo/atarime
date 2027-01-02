@@ -98,6 +98,7 @@
 @property(readwrite, assign) NSRect expectedCursor;
 @property(readwrite) NSDictionary *expectedAttributes;
 @property(readwrite, assign) NSRange expectedRange;
+@property(readwrite, copy) NSArray<NSString *> *validAttributesForMarkedText;
 @property(readonly) std::string selectedMode;
 @property(readonly) NSString *insertedText;
 @property(readonly) NSString *overriddenLayout;
@@ -108,6 +109,7 @@
 @synthesize expectedCursor;
 @synthesize expectedAttributes;
 @synthesize expectedRange;
+@synthesize validAttributesForMarkedText;
 @synthesize selectedMode = selectedMode_;
 @synthesize insertedText = insertedText_;
 @synthesize overriddenLayout = overriddenLayout_;
@@ -865,6 +867,123 @@ TEST_F(MozcImkInputControllerTest, fillSurroundingContext) {
   EXPECT_EQ(context.following_text(), "345");
   EXPECT_EQ([mock_client_ getCounter:"selectedRange"], 4);
   EXPECT_EQ([mock_client_ getCounter:"markedRange"], 0);
+}
+
+class AutoImeOffTest : public MozcImkInputControllerTest {
+ protected:
+  static constexpr char kHiragana[] = "com.apple.inputmethod.Japanese";
+  static constexpr char kRoman[] = "com.apple.inputmethod.Roman";
+
+  void SetUp() override {
+    MozcImkInputControllerTest::SetUp();
+    config::Config config;
+    config.mutable_mac_ime_off_apps()->add_process_names("com.example.Registered");
+    EXPECT_CALL(*mock_mozc_client_, GetConfig(NotNull()))
+        .WillRepeatedly(DoAll(SetArgPointee<0>(config), Return(true)));
+    // Forgets what the previous test chose.
+    [controller_ setValue:@(kHiragana) forTag:0 client:mock_client_];
+    [controller_ deactivateServer:mock_client_];
+  }
+
+  // macOS activates the controller first, and then sets the mode of the previous field.
+  void MoveFocusTo(NSString *bundle_id, NSArray<NSString *> *attributes = @[]) {
+    [controller_ deactivateServer:mock_client_];
+    ActivateFor(bundle_id, attributes);
+    WaitForMode();
+  }
+
+  // The focus stays, but macOS activates the controller and sets the mode.
+  void ChooseImeWithShortcut() {
+    [controller_ deactivateServer:mock_client_];
+    // This is not the input source in the test, so it is the same as choosing another one.
+    [MozcImkInputController selectedInputSourceChanged:nil];
+    ActivateFor(mock_client_.bundleIdentifier, mock_client_.validAttributesForMarkedText);
+    WaitForMode();
+  }
+
+  void ActivateFor(NSString *bundle_id, NSArray<NSString *> *attributes) {
+    mock_client_.bundleIdentifier = bundle_id;
+    mock_client_.validAttributesForMarkedText = attributes;
+    [mock_client_ selectInputMode:@(kHiragana)];
+    [controller_ activateServer:mock_client_];
+    [controller_ setValue:@(kHiragana) forTag:0 client:mock_client_];
+  }
+
+  // The mode in the menu bar is changed after macOS has finished setting the mode.
+  void WaitForMode() {
+    [[NSRunLoop currentRunLoop] runUntilDate:[NSDate dateWithTimeIntervalSinceNow:0.05]];
+  }
+
+  void ExpectOff() {
+    EXPECT_EQ(controller_.mode, commands::DIRECT);
+    EXPECT_EQ(mock_client_.selectedMode, kRoman);
+  }
+
+  void ExpectOn() {
+    EXPECT_EQ(controller_.mode, commands::HIRAGANA);
+    EXPECT_EQ(mock_client_.selectedMode, kHiragana);
+  }
+};
+
+TEST_F(AutoImeOffTest, RegisteredAppTurnsOffIme) {
+  MoveFocusTo(@"com.example.Registered");
+  ExpectOff();
+  MoveFocusTo(@"com.example.Other");
+  ExpectOn();
+}
+
+TEST_F(AutoImeOffTest, ChromeAddressBarTurnsOffIme) {
+  MoveFocusTo(@"com.google.Chrome", @[ @"NSDictationHiliteMarkedText" ]);
+  ExpectOff();
+}
+
+TEST_F(AutoImeOffTest, FieldsInPagesOfChromeKeepIme) {
+  MoveFocusTo(@"com.google.Chrome", @[ NSMarkedClauseSegmentAttributeName ]);
+  ExpectOn();
+  // The list that macOS returns before the field gets the focus.
+  MoveFocusTo(@"com.google.Chrome", @[ @"NSMarkedClauseSegmentAttributeName" ]);
+  ExpectOn();
+}
+
+TEST_F(AutoImeOffTest, FieldsOfOtherAppsKeepIme) {
+  MoveFocusTo(@"com.example.Other", @[ @"NSDictationHiliteMarkedText" ]);
+  ExpectOn();
+}
+
+TEST_F(AutoImeOffTest, UserCanTurnOnImeWithShortcut) {
+  MoveFocusTo(@"com.example.Registered");
+  ChooseImeWithShortcut();
+  ExpectOn();
+  // The choice is only for that field.
+  MoveFocusTo(@"com.example.Registered");
+  ExpectOff();
+}
+
+TEST_F(AutoImeOffTest, UserCanTurnOnImeWithKanaKey) {
+  [controller_ deactivateServer:mock_client_];
+  ActivateFor(@"com.example.Registered", @[]);
+  // Before the mode in the menu bar changes.
+  SendKeyEvent(kVK_JIS_Kana, controller_, mock_client_);
+  WaitForMode();
+  ExpectOn();
+}
+
+TEST_F(AutoImeOffTest, UserCanTurnOnImeInMenuAfterTyping) {
+  // Some applications do not set the mode after the focus moves.
+  mock_client_.bundleIdentifier = @"com.example.Registered";
+  [controller_ activateServer:mock_client_];
+  SendKeyEvent(kVK_ANSI_A, controller_, mock_client_);
+  [mock_client_ selectInputMode:@(kHiragana)];
+  [controller_ setValue:@(kHiragana) forTag:0 client:mock_client_];
+  WaitForMode();
+  ExpectOn();
+}
+
+TEST_F(AutoImeOffTest, LeavingBeforeImeIsOffKeepsModeOfNextField) {
+  [controller_ deactivateServer:mock_client_];
+  ActivateFor(@"com.example.Registered", @[]);
+  MoveFocusTo(@"com.example.Other");
+  ExpectOn();
 }
 
 }  // namespace

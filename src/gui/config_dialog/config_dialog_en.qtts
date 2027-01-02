@@ -742,6 +742,16 @@
     </message>
     <message>
         <location filename="config_dialog.cc"/>
+        <source>Choose a running application.</source>
+        <translation></translation>
+    </message>
+    <message>
+        <location filename="config_dialog.cc"/>
+        <source>Address bar of Chrome always turns off the IME.</source>
+        <translation></translation>
+    </message>
+    <message>
+        <location filename="config_dialog.cc"/>
         <source>Choose a running application, or type the name of its .exe file.</source>
         <translation></translation>
     </message>

@@ -75,6 +75,14 @@
   /** |suppressSuggestion_| indicates whether to suppress the suggestion. */
   bool suppressSuggestion_;
 
+  /** |imeOffApps_| holds the bundle IDs of the applications where the IME is turned off when they
+   * get the focus. */
+  mozc::config::Config::ImeOffApps imeOffApps_;
+
+  /** |turnOffOnSetValue_| is true from when such an application gets the focus until macOS sets the
+   * mode. */
+  bool turnOffOnSetValue_;
+
   /** |keyCodeMap_| manages the mapping between Mac key code and mozc key events. */
   KeyCodeMap *keyCodeMap_;
 
@@ -121,6 +129,10 @@
  * @param rendererReceiver The RendererReceiver object referred by all instances of the controller.
  */
 + (void)setGlobalRendererReceiver:(RendererReceiver *)rendererReceiver;
+
+/** selectedInputSourceChanged: is called when macOS notifies that the user or an application has
+ * selected another input source, such as ABC or this IME. */
++ (void)selectedInputSourceChanged:(NSNotification *)notification;
 
 /** reconversionClicked: is called when the user clicks "Reconversion" menu item.
  *

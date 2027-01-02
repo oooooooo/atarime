@@ -76,9 +76,42 @@
 
 #ifdef __APPLE__
 #include "base/mac/mac_util.h"
+#include "gui/base/mac_app_util.h"
 #endif  // __APPLE__
 
 namespace {
+// Applications are told apart by the name of the file on Windows, and by the
+// bundle identifier on macOS.
+std::vector<std::string> GetRunningAppIds() {
+#if defined(_WIN32)
+  return mozc::gui::WinUtil::GetRunningAppNames();
+#elif defined(__APPLE__)
+  return mozc::gui::GetRunningAppIds();
+#else   // _WIN32, __APPLE__
+  return {};
+#endif  // _WIN32, __APPLE__
+}
+
+QString GetAppLabel(const std::string& id) {
+#ifdef __APPLE__
+  return QString::fromStdString(mozc::gui::GetAppLabel(id));
+#else   // __APPLE__
+  return QString::fromStdString(id);
+#endif  // __APPLE__
+}
+
+mozc::config::Config::ImeOffApps* MutableImeOffApps(
+    mozc::config::Config* config) {
+  return mozc::port::IsAppleBase() ? config->mutable_mac_ime_off_apps()
+                                   : config->mutable_ime_off_apps();
+}
+
+const mozc::config::Config::ImeOffApps& GetImeOffApps(
+    const mozc::config::Config& config) {
+  return mozc::port::IsAppleBase() ? config.mac_ime_off_apps()
+                                   : config.ime_off_apps();
+}
+
 template <typename T>
 void Connect(const QList<T*>& objects, const char* signal,
              const QObject* receiver, const char* slot) {
@@ -230,9 +263,18 @@ ConfigDialog::ConfigDialog()
   if constexpr (!port::IsWindows()) {
     // Mode indicator is available only on Windows.
     useModeIndicator->hide();
-    // Turning off the IME by application is available only on Windows.
+  }
+
+  if constexpr (!port::IsWindows() && !port::IsAppleBase()) {
+    // Turning off the IME by application is not available on Linux.
     imeOffAppsHeader->hide();
     imeOffAppsGroup->hide();
+  }
+
+  if constexpr (port::IsAppleBase()) {
+    // Unlike Windows, running applications get the changes too.
+    imeOffAppsNote->setText(
+        tr("Address bar of Chrome always turns off the IME."));
   }
 
   // Reset texts explicitly for translations.
@@ -608,8 +650,8 @@ void ConfigDialog::ConvertFromProto(const config::Config& config) {
   SET_CHECKBOX(addSpaceBetweenLanguagesCheckBox, add_space_between_languages);
 
   imeOffAppsList->clear();
-  for (const std::string& name : config.ime_off_apps().process_names()) {
-    imeOffAppsList->addItem(QString::fromStdString(name));
+  for (const std::string& id : GetImeOffApps(config).process_names()) {
+    AddImeOffAppItem(id);
   }
 
   // tab4
@@ -689,10 +731,11 @@ void ConfigDialog::ConvertToProto(config::Config* config) const {
 
   GET_CHECKBOX(addSpaceBetweenLanguagesCheckBox, add_space_between_languages);
 
-  config->mutable_ime_off_apps()->clear_process_names();
+  config::Config::ImeOffApps* ime_off_apps = MutableImeOffApps(config);
+  ime_off_apps->clear_process_names();
   for (int i = 0; i < imeOffAppsList->count(); ++i) {
-    config->mutable_ime_off_apps()->add_process_names(
-        imeOffAppsList->item(i)->text().toStdString());
+    ime_off_apps->add_process_names(
+        imeOffAppsList->item(i)->data(Qt::UserRole).toString().toStdString());
   }
 
   uint32_t auto_conversion_key = 0;
@@ -811,31 +854,45 @@ void ConfigDialog::EditKeymap() {
   }
 }
 
+void ConfigDialog::AddImeOffAppItem(const std::string& id) {
+  QListWidgetItem* item = new QListWidgetItem(GetAppLabel(id));
+  item->setData(Qt::UserRole, QString::fromStdString(id));
+  imeOffAppsList->addItem(item);
+}
+
 void ConfigDialog::AddImeOffApp() {
+  const std::vector<std::string> running_ids = GetRunningAppIds();
   QStringList running_apps;
-#ifdef _WIN32
-  for (const std::string& name : WinUtil::GetRunningAppNames()) {
-    running_apps.append(QString::fromStdString(name));
+  for (const std::string& id : running_ids) {
+    running_apps.append(GetAppLabel(id));
   }
-#endif  // _WIN32
   bool accepted = false;
-  const QString typed = QInputDialog::getItem(
+  // Users do not know bundle identifiers, so nothing can be typed on macOS.
+  const QString chosen = QInputDialog::getItem(
       this, windowTitle(),
-      tr("Choose a running application, or type the name of its .exe file."),
-      running_apps, 0, /*editable=*/true, &accepted);
-  const QString name =
-      QString::fromStdString(win32::ToProcessName(typed.toStdString()));
-  if (!accepted || name.isEmpty()) {
+      port::IsAppleBase()
+          ? tr("Choose a running application.")
+          : tr("Choose a running application, or type the name of its .exe "
+               "file."),
+      running_apps, 0, /*editable=*/!port::IsAppleBase(), &accepted);
+  if (!accepted) {
+    return;
+  }
+  const int running_index = static_cast<int>(running_apps.indexOf(chosen));
+  const std::string id = running_index >= 0
+                             ? running_ids[running_index]
+                             : win32::ToProcessName(chosen.toStdString());
+  if (id.empty()) {
     return;
   }
   // Qt::MatchFixedString is case-insensitive, as the names are.
   const QList<QListWidgetItem*> same_apps =
-      imeOffAppsList->findItems(name, Qt::MatchFixedString);
+      imeOffAppsList->findItems(GetAppLabel(id), Qt::MatchFixedString);
   if (!same_apps.isEmpty()) {
     imeOffAppsList->setCurrentItem(same_apps.front());
     return;
   }
-  imeOffAppsList->addItem(name);
+  AddImeOffAppItem(id);
   imeOffAppsList->setCurrentRow(imeOffAppsList->count() - 1);
 }
 

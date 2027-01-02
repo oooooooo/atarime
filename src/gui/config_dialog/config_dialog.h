@@ -94,6 +94,7 @@ class ConfigDialog : public QDialog, private Ui::ConfigDialog {
   void ConvertFromProto(const config::Config& config);
   bool Update();
   void Reload();
+  void AddImeOffAppItem(const std::string& id);
   // Returns the keymap table that is selected in the dialog.
   std::string GetCurrentKeymapTable() const;
   // Same as GetCurrentKeymapTable() except that an empty custom keymap is

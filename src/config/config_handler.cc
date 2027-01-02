@@ -79,11 +79,18 @@ constexpr Config::FundamentalCharacterForm kDefaultSpaceCharacterForm =
 
 constexpr absl::string_view kDefaultImeOffApp = "WindowsTerminal.exe";
 
+void AddDefaultMacImeOffApps(Config* config) {
+  Config::ImeOffApps* apps = config->mutable_mac_ime_off_apps();
+  apps->add_process_names("com.apple.Terminal");
+  apps->add_process_names("com.superlogical.rex");
+}
+
 Config CreateDefaultConfig() {
   Config config;
   config.set_session_keymap(ConfigHandler::GetDefaultKeyMap());
   config.set_space_character_form(kDefaultSpaceCharacterForm);
   config.mutable_ime_off_apps()->add_process_names(kDefaultImeOffApp);
+  AddDefaultMacImeOffApps(&config);
 
   constexpr Config::CharacterForm kFullWidth = Config::FULL_WIDTH;
   constexpr Config::CharacterForm kLastForm = Config::LAST_FORM;
@@ -145,6 +152,9 @@ void NormalizeConfig(Config* config) {
   }
   if (!config->has_ime_off_apps()) {
     config->mutable_ime_off_apps()->add_process_names(kDefaultImeOffApp);
+  }
+  if (!config->has_mac_ime_off_apps()) {
+    AddDefaultMacImeOffApps(config);
   }
 
   if constexpr (port::IsChannelDev() && port::IsAndroid()) {
