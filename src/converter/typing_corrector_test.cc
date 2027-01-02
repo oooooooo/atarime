@@ -37,6 +37,8 @@
 #include "absl/log/check.h"
 #include "absl/status/statusor.h"
 #include "absl/strings/string_view.h"
+#include "data_manager/data_manager.h"
+#include "data_manager/oss/oss_data_manager.h"
 #include "data_manager/testing/test_data_manager.h"
 #include "dictionary/dictionary_interface.h"
 #include "dictionary/dictionary_mock.h"
@@ -65,10 +67,14 @@ class TypingCorrectorTest : public testing::TestWithTempUserProfile {
  protected:
   void SetUp() override {
     absl::StatusOr<std::unique_ptr<engine::Modules>> modules =
-        engine::Modules::Create(std::make_unique<testing::TestDataManager>());
+        engine::Modules::Create(CreateDataManager());
     CHECK_OK(modules);
     modules_ = *std::move(modules);
     corrector_ = std::make_unique<TypingCorrector>(*modules_);
+  }
+
+  virtual std::unique_ptr<const DataManager> CreateDataManager() const {
+    return std::make_unique<testing::TestDataManager>();
   }
 
   std::optional<std::string> Correct(absl::string_view romaji,
@@ -161,6 +167,10 @@ TEST_F(TypingCorrectorTest, KeepsSymbolsBetweenDigits) {
   EXPECT_EQ(Correct("3.14arigtaou", "3.14ありgたおう"), "3.14ありがとう");
   EXPECT_EQ(Correct("1,000-2,000nomeeting", "1,000-2,000のめえちんg"),
             "1,000-2,000のmeeting");
+}
+
+TEST_F(TypingCorrectorTest, KeepsRangesOfNumbers) {
+  EXPECT_EQ(Correct("20-30ninn", "20-30にん"), std::nullopt);
 }
 
 TEST_F(TypingCorrectorTest, KeepsLettersBeforeDigits) {
@@ -358,6 +368,54 @@ TEST_F(TypingCorrectorTest, KeepsTooLongInput) {
     key += "です";
   }
   EXPECT_EQ(Correct(romaji, key), std::nullopt);
+}
+
+// The small dictionary for tests does not have the words that were preferred to
+// the typed ones.
+class TypingCorrectorOssDictionaryTest : public TypingCorrectorTest {
+ protected:
+  std::unique_ptr<const DataManager> CreateDataManager() const override {
+    return std::make_unique<oss::OssDataManager>();
+  }
+};
+
+TEST_F(TypingCorrectorOssDictionaryTest, KeepsWordsBeforeNumbers) {
+  EXPECT_EQ(Correct("yaku20ninn", "やく20にん"), std::nullopt);
+  EXPECT_EQ(Correct("kakaku100enn", "かかく100えん"), std::nullopt);
+  EXPECT_EQ(Correct("gaikeigayaku20senntime-toruni",
+                    "がいけいがやく20せんちめーとるに"),
+            std::nullopt);
+}
+
+TEST_F(TypingCorrectorOssDictionaryTest, KeepsRangesOfNumbers) {
+  // Not "2030にん", which is more natural.
+  EXPECT_EQ(Correct("20-30ninn", "20-30にん"), std::nullopt);
+}
+
+TEST_F(TypingCorrectorOssDictionaryTest, KeepsShortInputOfRareWords) {
+  EXPECT_EQ(Correct("iryuuwo", "いりゅうを"), std::nullopt);  // not 理由
+  EXPECT_EQ(Correct("kasitagimuni", "かしたぎむに"),
+            std::nullopt);  // not ました
+  EXPECT_EQ(Correct("otunikasita", "おつにかした"),
+            std::nullopt);  // not とうに
+}
+
+TEST_F(TypingCorrectorOssDictionaryTest, KeepsJapaneseAfterUppercaseWords) {
+  // The composer makes kana again after two or more uppercase letters.
+  EXPECT_EQ(
+      Correct("DNSoutounokaihennniyori,", "DNSおうとうのかいへんにより、"),
+      std::nullopt);
+  EXPECT_EQ(Correct("AIeigonohonnyaku", "AIえいごのほんやく"), std::nullopt);
+  // "QZ" is not in the list of English words.
+  EXPECT_EQ(Correct("QZoutounokaihennniyori,", "QZおうとうのかいへんにより、"),
+            std::nullopt);
+}
+
+TEST_F(TypingCorrectorOssDictionaryTest, FindsNamesWithManyUppercaseLetters) {
+  EXPECT_EQ(Correct("DNSewokaku", "DNSえをかく"), "DNSeをかく");
+  EXPECT_EQ(Correct("PCIewokaku", "PCIえをかく"), "PCIeをかく");
+  EXPECT_EQ(Correct("NVMewokau", "NVMえをかう"), "NVMeをかう");
+  EXPECT_EQ(Correct("VSCodewokaku", "VSCおでをかく"), "VSCodeをかく");
 }
 
 class TypingCorrectorUserDictionaryTest

@@ -1117,6 +1117,8 @@ mozc_cc_test(
     srcs = ["typing_corrector_test.cc"],
     deps = [
         ":typing_corrector",
+        "//data_manager",
+        "//data_manager/oss:oss_data_manager",
         "//data_manager/testing:test_data_manager",
         "//dictionary:dictionary_interface",
         "//dictionary:dictionary_mock",

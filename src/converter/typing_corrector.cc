@@ -85,6 +85,11 @@ constexpr size_t kMinReadingChars = 4;
 // Costs are -500 * log(probability). The values were chosen by converting
 // correctly typed and mistyped sentences.
 constexpr int kMinGain = 3000;
+// A rare word in a short reading, like "いりゅうを" (慰留を), costs much more
+// than a common one, like "りゆうを" (理由を).
+constexpr size_t kMaxShortReadingChars = 6;
+constexpr int kMinGainOfShortReading = 3500;
+constexpr int kMinGainOfFirstChar = 5500;
 // For English words that can be read as Japanese, like "issue" (いっすえ).
 // "some" (染め) and "more" (漏れ) stay Japanese.
 constexpr int kMinGainOfReadableWord = 2500;
@@ -95,6 +100,10 @@ constexpr int kEnglishCostPerLevel = 60;
 constexpr int kShortEnglishPenalty = 1000;
 // For a word that is not in the list but begins with an uppercase letter.
 constexpr int kUnknownEnglishCostPerKey = 1000;
+// For the keys of the word that the composer made into kana, because they are
+// after two uppercase letters. Without it, "DNSoutou" (DNS応答) would be a
+// name.
+constexpr int kUnknownEnglishCostPerKanaKey = 1000;
 constexpr size_t kMinUnknownWordSize = 3;
 // Shorter endings are often parts of names, like "no" of "Pomerano".
 constexpr size_t kMinSizeAfterUnknownWord = 4;
@@ -170,6 +179,14 @@ bool HasUppercase(absl::string_view text) {
 
 bool IsTrailByte(char c) { return (c & 0xC0) == 0x80; }
 
+// Returns true for the symbols in "3.14", "1,000" and "20-30".
+bool IsSymbolInNumber(absl::string_view text, size_t pos) {
+  return 0 < pos && pos + 1 < text.size() &&
+         absl::StrContains(".,-", text[pos]) &&
+         absl::ascii_isdigit(text[pos - 1]) &&
+         absl::ascii_isdigit(text[pos + 1]);
+}
+
 std::string ToReading(absl::string_view romaji) {
   std::string reading;
   size_t begin = 0;
@@ -178,11 +195,9 @@ std::string ToReading(absl::string_view romaji) {
                                   romaji.substr(begin, end - begin)));
     begin = end;
   };
-  // Like the composer, keep the symbols between digits, as in "3.14".
-  for (size_t i = 1; i + 1 < romaji.size(); ++i) {
-    if (absl::StrContains(".,-", romaji[i]) &&
-        absl::ascii_isdigit(romaji[i - 1]) &&
-        absl::ascii_isdigit(romaji[i + 1])) {
+  // Like the composer, keep the symbols between digits.
+  for (size_t i = 0; i < romaji.size(); ++i) {
+    if (IsSymbolInNumber(romaji, i)) {
       append_until(i);
       reading += romaji[i];
       begin = i + 1;
@@ -190,6 +205,12 @@ std::string ToReading(absl::string_view romaji) {
   }
   append_until(romaji.size());
   return japanese_util::FullWidthAsciiToHalfWidthAscii(reading);
+}
+
+// Returns true if `pos` is between two digits.
+bool IsInsideNumber(absl::string_view text, size_t pos) {
+  return 0 < pos && pos < text.size() && absl::ascii_isdigit(text[pos - 1]) &&
+         absl::ascii_isdigit(text[pos]);
 }
 
 // Returns true for readings like "mp3", which are not mistyped kana.
@@ -225,6 +246,18 @@ std::string ToTypedReading(absl::string_view romaji) {
   return composer.GetQueryForConversion();
 }
 
+// Returns how much cheaper than `typed` the reading `corrected` has to be.
+// Neither has Latin letters.
+int GetMinGain(absl::string_view typed, absl::string_view corrected) {
+  if (strings::CharsLen(typed) > kMaxShortReadingChars) {
+    return kMinGain;
+  }
+  const absl::string_view first_char =
+      typed.substr(0, strings::OneCharLen(typed[0]));
+  return corrected.starts_with(first_char) ? kMinGainOfShortReading
+                                           : kMinGainOfFirstChar;
+}
+
 // Returns the readings made by changing one key, with their penalties.
 std::map<std::string, int> GetCorrectedReadings(absl::string_view romaji,
                                                 absl::string_view typed) {
@@ -240,19 +273,23 @@ std::map<std::string, int> GetCorrectedReadings(absl::string_view romaji,
     it->second = std::min(it->second, penalty);
   };
 
+  const auto is_correctable = [&](size_t pos) {
+    return IsCorrectableKey(romaji[pos]) && !IsSymbolInNumber(romaji, pos);
+  };
+
   for (size_t i = 0; i <= romaji.size(); ++i) {
     const absl::string_view head = romaji.substr(0, i);
     const absl::string_view tail = romaji.substr(i);
-    // Numbers like "100" and "10:30" stay as they were typed.
+    // Numbers like "100", "10:30" and "20-30" stay as they were typed.
     const bool is_between_fixed_keys = !head.empty() && !tail.empty() &&
-                                       !IsCorrectableKey(head.back()) &&
-                                       !IsCorrectableKey(tail[0]);
+                                       !is_correctable(i - 1) &&
+                                       !is_correctable(i);
     if (!is_between_fixed_keys) {
       for (const char& key : kInsertedKeys) {
         add(head, absl::string_view(&key, 1), tail, kNonSwapPenalty);
       }
     }
-    if (tail.empty() || !IsCorrectableKey(tail[0])) {
+    if (tail.empty() || !is_correctable(i)) {
       continue;
     }
     add(head, "", tail.substr(1), kNonSwapPenalty);
@@ -260,7 +297,7 @@ std::map<std::string, int> GetCorrectedReadings(absl::string_view romaji,
     for (const char& key : neighbors) {
       add(head, absl::string_view(&key, 1), tail.substr(1), kNonSwapPenalty);
     }
-    if (tail.size() >= 2 && IsCorrectableKey(tail[1])) {
+    if (tail.size() >= 2 && is_correctable(i + 1)) {
       const char swapped[] = {tail[1], tail[0]};
       add(head, absl::string_view(swapped, 2), tail.substr(2), 0);
     }
@@ -333,16 +370,26 @@ class WordConnector {
                            size_t min_key_size) const {
     WordCollector collector(min_key_size);
     dictionary_.LookupPrefix(reading.substr(pos), options_, &collector);
-    // Like ImmutableConverter, always make a path with a one-character word.
-    const size_t char_size = strings::OneCharLen(reading[pos]);
-    if (char_size >= min_key_size) {
-      const bool is_number = absl::ascii_isdigit(reading[pos]);
+    std::vector<Word>& words = collector.words();
+    // The cost of connecting digits is so high that words with a part of a
+    // number, like "こう2" (高2), would be preferred before "20".
+    std::erase_if(words, [&](const Word& word) {
+      return IsInsideNumber(reading, pos + word.key_size);
+    });
+    // Like ImmutableConverter, always make a path with a one-character word,
+    // but with a single word for all the digits of a number.
+    const bool is_number = absl::ascii_isdigit(reading[pos]);
+    size_t size = strings::OneCharLen(reading[pos]);
+    while (is_number && IsInsideNumber(reading, pos + size)) {
+      ++size;
+    }
+    if (size >= min_key_size) {
       const uint16_t id =
           is_number ? pos_matcher_.GetNumberId() : pos_matcher_.GetUnknownId();
-      collector.words().push_back(
-          {char_size, id, id, is_number ? kNumberCost : kUnknownCharCost});
+      words.push_back(
+          {size, id, id, is_number ? kNumberCost : kUnknownCharCost});
     }
-    return std::move(collector.words());
+    return std::move(words);
   }
 
   // Adds `words`, which begin at `pos`, after the paths in `from`.
@@ -515,6 +562,28 @@ bool StartsWithParticle(absl::string_view romaji) {
       [&](absl::string_view particle) { return romaji.starts_with(particle); });
 }
 
+// Returns true if the composer makes kana again at `pos`, because two or more
+// uppercase letters are before it.
+bool IsBeforeKanaAfterUppercase(absl::string_view romaji, size_t pos) {
+  return pos >= 2 && pos < romaji.size() &&
+         absl::ascii_isupper(romaji[pos - 2]) &&
+         absl::ascii_isupper(romaji[pos - 1]) &&
+         absl::ascii_islower(romaji[pos]);
+}
+
+// Returns the cost of a word that is not in the list, like "Herdr".
+int GetUnknownEnglishCost(absl::string_view word) {
+  const int cost = static_cast<int>(word.size()) * kUnknownEnglishCostPerKey;
+  for (size_t pos = 0; pos < word.size(); ++pos) {
+    if (IsBeforeKanaAfterUppercase(word, pos)) {
+      // Many names have one such key, like "PCIe" and "NVMe".
+      const int kana_keys_after_first = static_cast<int>(word.size() - pos) - 1;
+      return cost + kana_keys_after_first * kUnknownEnglishCostPerKanaKey;
+    }
+  }
+  return cost;
+}
+
 // Words in Latin letters that the user committed, by their lowercase spellings.
 using LearnedWords = absl::flat_hash_map<std::string, std::string>;
 
@@ -617,24 +686,27 @@ class EnglishFinder : private WordConnector {
   }
 
   // A name that is not in the list, like "Herdr", can only be found by its
-  // uppercase letter and the particle after it.
+  // uppercase letter and the particle after it, or by the kana that the
+  // composer makes after uppercase letters, as in "DNSおうとう".
   void AddUnknownWords(size_t begin, int cost, absl::string_view reading) {
     const absl::string_view typed = typed_.substr(begin);
     for (size_t size = 1; size + kMinSizeAfterUnknownWord <= typed.size() &&
                           absl::ascii_isalnum(typed[size - 1]);
          ++size) {
-      if (size < kMinUnknownWordSize ||
-          !StartsWithParticle(romaji_.substr(begin + size))) {
+      const bool is_before_particle =
+          size >= kMinUnknownWordSize &&
+          StartsWithParticle(romaji_.substr(begin + size));
+      if (!is_before_particle && !IsBeforeKanaAfterUppercase(typed, size)) {
         continue;
       }
       const absl::string_view word = romaji_.substr(begin, size);
-      if (!IsReadableAsJapanese(word) && FindWord(word).has_value()) {
+      if (is_before_particle && !IsReadableAsJapanese(word) &&
+          FindWord(word).has_value()) {
         // "GitHubnonamae" is not a name but "GitHub" and "のなまえ".
         return;
       }
       ScoredReading& path = paths_[begin + size];
-      const int new_cost =
-          cost + static_cast<int>(size) * kUnknownEnglishCostPerKey;
+      const int new_cost = cost + GetUnknownEnglishCost(typed.substr(0, size));
       if (new_cost < path.cost) {
         path = {absl::StrCat(reading, typed.substr(0, size)), new_cost};
       }
@@ -887,7 +959,8 @@ std::optional<std::string> TypingCorrector::Correct(
     return best_reading;
   }
   // A mistyped key must also be more natural than the Latin letters.
-  cost_to_beat = std::min(cost_to_beat, scorer.GetTypedCost());
+  const int typed_cost = scorer.GetTypedCost();
+  cost_to_beat = std::min(cost_to_beat, typed_cost);
   const std::map<std::string, int> corrected_readings =
       GetCorrectedReadings(romaji, key);
   for (const auto& [reading, penalty] : corrected_readings) {
@@ -898,6 +971,9 @@ std::optional<std::string> TypingCorrector::Correct(
       continue;
     }
     const int cost = scorer.GetCost(reading) + penalty;
+    if (!has_latin_letter && typed_cost - cost <= GetMinGain(key, reading)) {
+      continue;
+    }
     if (cost < cost_to_beat) {
       cost_to_beat = cost;
       best_reading = reading;
