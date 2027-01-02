@@ -9,6 +9,13 @@ set -euo pipefail
 
 pkg=$1
 cert_sha1=$(tr '[:upper:]' '[:lower:]' <<<"$2")
+if [[ ! $cert_sha1 =~ ^[0-9a-f]{40}$ ]]; then
+  echo "check_signature: not a SHA-1 hash: '$2'" >&2
+  exit 2
+fi
+# Nothing else may be in the requirement, such as a hash of the content.
+# codesign writes "# " if it made the requirement up.
+expected="^(# )?designated => identifier \"?[A-Za-z0-9.-]+\"? and certificate (leaf|root) = H\"$cert_sha1\"\$"
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 pkgutil --expand-full "$pkg" "$work/pkg"
@@ -18,7 +25,7 @@ apps=0
 while IFS= read -r -d '' app; do
   apps=$((apps + 1))
   requirement=$(codesign --display --requirements - "$app" 2>/dev/null)
-  if codesign --verify --strict "$app" && [[ $requirement == *"certificate "*"= H\"$cert_sha1\""* ]]; then
+  if codesign --verify --strict -R="certificate leaf = H\"$cert_sha1\"" "$app" && [[ $requirement =~ $expected ]]; then
     result=ok
   else
     result=FAIL

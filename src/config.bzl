@@ -69,7 +69,7 @@ MACOS_CODESIGN_IDENTITY_TESTING = MACOS_CODESIGN_IDENTITY_PSEUDO
 
 # identity for the builds of GitHub Actions. This is the SHA-1 hash of a self-signed certificate.
 # With another certificate, every user has to allow the application again in the privacy settings
-# of macOS. It is also in .github/workflows/macos.yaml.
+# of macOS. .github/workflows/macos.yaml reads this line.
 MACOS_CODESIGN_IDENTITY_RELEASE = "605994C46FD0D20846205D5C7C21EF29B2AF852B"
 
 # identity for installer codesign

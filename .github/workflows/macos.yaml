@@ -95,6 +95,9 @@ jobs:
           key: bazel-disk-macos-26-build_arm64-${{ github.sha }}
           restore-keys: bazel-disk-macos-26-build_arm64-
 
+      - name: Read which certificate signs the release
+        run: sed -n 's/^MACOS_CODESIGN_IDENTITY_RELEASE = "\(.*\)"$/SIGNING_CERT_SHA1=\1/p' src/config.bzl >>"$GITHUB_ENV"
+
       - name: Import the signing certificate
         env:
           MACOS_SIGNING_CERT: ${{ secrets.MACOS_SIGNING_CERT }}

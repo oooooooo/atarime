@@ -7,6 +7,10 @@
 set -euo pipefail
 
 cert_sha1=$1
+if [[ ! $cert_sha1 =~ ^[0-9A-F]{40}$ ]]; then
+  echo "import_signing_certificate: not a SHA-1 hash in upper case: '$cert_sha1'" >&2
+  exit 2
+fi
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 keychain="$RUNNER_TEMP/signing.keychain-db"
