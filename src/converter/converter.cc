@@ -615,7 +615,8 @@ std::string ToHalfWidthLatinLetters(absl::string_view reading,
   bool is_after_letter = false;
   for (const char& c : reading) {
     is_after_letter =
-        absl::ascii_isalpha(c) || (is_after_letter && absl::ascii_ispunct(c));
+        absl::ascii_isalpha(c) ||
+        (is_after_letter && (absl::ascii_ispunct(c) || absl::ascii_isdigit(c)));
     if (is_after_letter) {
       const absl::string_view letter(&c, 1);
       absl::StrReplaceAll(
@@ -754,8 +755,13 @@ void Converter::MaybeApplyNeuralConversion(const ConversionRequest& request,
   if (!conversion.has_value()) {
     return;
   }
-  std::string value = config::CharacterFormManager::GetCharacterFormManager()
-                          ->ConvertConversionString(*conversion);
+  // The letters and the spaces stay as they were typed.
+  std::string value = ToHalfWidthLatinLetters(
+      request.key(), config::CharacterFormManager::GetCharacterFormManager()
+                         ->ConvertConversionString(*conversion));
+  if (absl::StrContains(request.key(), ' ')) {
+    absl::StrReplaceAll({{"\u3000", " "}}, &value);
+  }
   if (!CanBeReadAs(value, request.key())) {
     return;
   }

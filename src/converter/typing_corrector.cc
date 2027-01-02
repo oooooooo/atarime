@@ -32,6 +32,7 @@
 #include <algorithm>
 #include <cstddef>
 #include <cstdint>
+#include <initializer_list>
 #include <limits>
 #include <map>
 #include <memory>
@@ -49,6 +50,7 @@
 #include "absl/strings/str_replace.h"
 #include "absl/strings/str_split.h"
 #include "absl/strings/string_view.h"
+#include "absl/strings/strip.h"
 #include "base/japanese_util.h"
 #include "base/strings/unicode.h"
 #include "composer/composer.h"
@@ -93,6 +95,9 @@ constexpr int kEnglishCostPerLevel = 60;
 constexpr int kShortEnglishPenalty = 1000;
 // For a word that is not in the list but begins with an uppercase letter.
 constexpr int kUnknownEnglishCostPerKey = 1000;
+constexpr size_t kMinUnknownWordSize = 3;
+// Shorter endings are often parts of names, like "no" of "Pomerano".
+constexpr size_t kMinSizeAfterUnknownWord = 4;
 // As common as the most common words in the list.
 constexpr int kLearnedWordLevel = 10;
 // Long ones can be whole sentences, like "gitwotukau".
@@ -497,6 +502,13 @@ bool IsReadableAsJapanese(absl::string_view word) {
          !HasLatinLetter(ToReading(word));
 }
 
+bool StartsWithParticle(absl::string_view romaji) {
+  return absl::c_any_of(
+      std::initializer_list<absl::string_view>{
+          "wo", "no", "ni", "ha", "ga", "de", "to", "mo", "kara", "made"},
+      [&](absl::string_view particle) { return romaji.starts_with(particle); });
+}
+
 // Words in Latin letters that the user committed, by their lowercase spellings.
 using LearnedWords = absl::flat_hash_map<std::string, std::string>;
 
@@ -587,11 +599,38 @@ class EnglishFinder : private WordConnector {
       const std::string reading = absl::StrCat(paths_[begin].reading, japanese);
       AddEnglishWords(end, cost, reading);
       if (end < typed_.size() && absl::ascii_isupper(typed_[end])) {
+        AddUnknownWords(end, cost, reading);
         const absl::string_view rest = typed_.substr(end);
-        const int rest_cost = cost + rest.size() * kUnknownEnglishCostPerKey;
+        const int rest_cost = cost + rest.size() * kUnknownEnglishCostPerKey +
+                              GetTransitionCost(GetUnknownId(), kBosEosId);
         if (rest_cost < best.cost) {
           best = {absl::StrCat(reading, ToTypedReading(rest)), rest_cost};
         }
+      }
+    }
+  }
+
+  // A name that is not in the list, like "Herdr", can only be found by its
+  // uppercase letter and the particle after it.
+  void AddUnknownWords(size_t begin, int cost, absl::string_view reading) {
+    const absl::string_view typed = typed_.substr(begin);
+    for (size_t size = 1; size + kMinSizeAfterUnknownWord <= typed.size() &&
+                          absl::ascii_isalnum(typed[size - 1]);
+         ++size) {
+      if (size < kMinUnknownWordSize ||
+          !StartsWithParticle(romaji_.substr(begin + size))) {
+        continue;
+      }
+      const absl::string_view word = romaji_.substr(begin, size);
+      if (!IsReadableAsJapanese(word) && FindWord(word).has_value()) {
+        // "GitHubnonamae" is not a name but "GitHub" and "のなまえ".
+        return;
+      }
+      ScoredReading& path = paths_[begin + size];
+      const int new_cost =
+          cost + static_cast<int>(size) * kUnknownEnglishCostPerKey;
+      if (new_cost < path.cost) {
+        path = {absl::StrCat(reading, typed.substr(0, size)), new_cost};
       }
     }
   }
@@ -680,8 +719,9 @@ bool IsTypedInRomaji(absl::string_view romaji, absl::string_view key) {
     return false;
   }
   // The composer stops making kana after the beginning of a URL. It also does
-  // after an uppercase letter, but then "-", "," and "." can be Japanese.
-  const absl::string_view symbols = HasUppercase(romaji) ? "-,." : "";
+  // after an uppercase letter, but then these symbols can be in Japanese.
+  const absl::string_view symbols =
+      HasUppercase(romaji) ? "-,.?!0123456789" : "";
   if (romaji == key && !std::all_of(key.begin(), key.end(), [&](char c) {
         return absl::ascii_isalpha(c) || absl::StrContains(symbols, c);
       })) {
@@ -696,6 +736,12 @@ bool IsTypedInRomaji(absl::string_view romaji, absl::string_view key) {
 std::optional<std::string> FindJapaneseAfterUppercase(
     const engine::Modules& modules, const ConversionOptions& options,
     absl::string_view romaji, absl::string_view key) {
+  // No word in the dictionary has these symbols.
+  const size_t size = romaji.find_last_not_of("?!") + 1;
+  const absl::string_view symbols = romaji.substr(size);
+  romaji = romaji.substr(0, size);
+  key = absl::StripSuffix(key, symbols);
+
   std::optional<ScoredReading> english =
       EnglishFinder(modules, options, romaji).Find();
   if (!english.has_value() || english->reading == key) {
@@ -707,14 +753,15 @@ std::optional<std::string> FindJapaneseAfterUppercase(
   if (!HasJapanese(without_symbols)) {
     return std::nullopt;
   }
-  // Japanese names like "Toyota" are not "Toy" and "おた".
+  // Japanese names like "Toyota" are not "Toy" and "おた". Names do not have
+  // "を".
   const std::string japanese = ToReading(absl::AsciiStrToLower(romaji));
-  if (!HasLatinLetter(japanese) &&
+  if (!HasLatinLetter(japanese) && !absl::StrContains(japanese, "を") &&
       ReadingScorer(modules, options, japanese).GetTypedCost() <=
           english->cost) {
     return std::nullopt;
   }
-  return std::move(english->reading);
+  return absl::StrCat(english->reading, symbols);
 }
 
 // Returns true if `word` can be both Japanese and English. The list of English
@@ -729,14 +776,17 @@ bool IsEnglishBetweenSpaces(absl::string_view word) {
          (word != "kara" && LookupEnglishWord(word).has_value());
 }
 
-// After an uppercase letter, the Space key does not convert but inserts a
-// space. Returns the reading, like "GitHub のほん" for "GitHub no honn", if
-// some of the words are surely Japanese.
+// After a word with an uppercase letter, the Space key does not convert but
+// inserts a space, and the composer makes kana of the next word. Returns the
+// reading, like "GitHub のほん" for "GitHub no honn", or the typed letters if
+// all the words are English, like "Hello world" for "Hello をrld".
 std::optional<std::string> FindJapaneseBetweenSpaces(
     const engine::Modules& modules, const ConversionOptions& options,
     absl::string_view romaji, absl::string_view key) {
+  // The composer keeps the letters if the cursor has moved after the space.
+  const bool has_only_typed_letters = romaji == key;
   if (romaji.size() > kMaxSpacedRomajiSize || !HasUppercase(romaji) ||
-      ToTypedReading(romaji) != key) {
+      (!has_only_typed_letters && ToTypedReading(romaji) != key)) {
     return std::nullopt;
   }
   std::vector<std::string> words;
@@ -755,8 +805,10 @@ std::optional<std::string> FindJapaneseBetweenSpaces(
     if (is_ambiguous || !IsEnglishBetweenSpaces(core)) {
       const std::string reading = ToTypedReading(typed);
       if (HasUppercase(typed)) {
+        const bool is_english =
+            LookupEnglishWord(absl::AsciiStrToLower(core)).has_value();
         word = FindJapaneseAfterUppercase(modules, options, typed, reading)
-                   .value_or(reading);
+                   .value_or(is_english ? word : reading);
       } else if (!HasLatinLetter(reading)) {
         word = reading;
       } else if (std::optional<ScoredReading> english =
@@ -765,11 +817,13 @@ std::optional<std::string> FindJapaneseBetweenSpaces(
         word = std::move(english->reading);
       }
     }
-    has_sure_japanese |= !is_ambiguous && HasJapanese(word);
+    has_sure_japanese |=
+        HasJapanese(word) && !(is_ambiguous && has_only_typed_letters);
     words.push_back(std::move(word));
   }
   if (!has_sure_japanese) {
-    return std::nullopt;
+    return has_only_typed_letters ? std::nullopt
+                                  : std::make_optional(std::string(romaji));
   }
 
   std::string result;
@@ -781,6 +835,7 @@ std::optional<std::string> FindJapaneseBetweenSpaces(
     }
     result += word;
   }
+  absl::StrAppend(&result, romaji.substr(romaji.find_last_not_of(' ') + 1));
   return result;
 }
 

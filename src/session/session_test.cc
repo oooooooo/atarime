@@ -2955,7 +2955,7 @@ TEST_F(SessionTest, SpaceOnAlphanumeric) {
 
     SendKey("a", &session, &command);
     EXPECT_FALSE(command.output().has_result());
-    EXPECT_EQ(GetComposition(command), "A a");
+    EXPECT_EQ(GetComposition(command), "A あ");
   }
 }
 
@@ -3146,6 +3146,28 @@ TEST_F(SessionTest, SpacesBetweenLanguagesAreCommittedOnce) {
   // Suggestions for the next character are also in the output.
   InsertCharacterChars("a", &session, &command);
   EXPECT_RESULT("DB を開く", command);
+}
+
+TEST_F(SessionTest, ConversionKeepsSpaceInsertedAfterKana) {
+  Session session(*engine_);
+  InitSessionToPrecomposition(&session);
+  commands::Command command;
+  InsertCharacterChars("ai", &session, &command);
+  command.Clear();
+  session.InsertSpaceFullWidth(&command);
+  ASSERT_EQ(GetComposition(command), "あい　");
+  SendSpecialKey(commands::KeyEvent::SPACE, &session, &command);
+  EXPECT_TRUE(GetComposition(command).ends_with(' '));
+
+  InitSessionToPrecomposition(&session);
+  InsertCharacterChars("A", &session, &command);
+  SendSpecialKey(commands::KeyEvent::SPACE, &session, &command);
+  InsertCharacterChars("ai", &session, &command);
+  command.Clear();
+  session.InsertSpaceFullWidth(&command);
+  ASSERT_EQ(GetComposition(command), "A あい　");
+  SendSpecialKey(commands::KeyEvent::SPACE, &session, &command);
+  EXPECT_TRUE(GetComposition(command).ends_with(' '));
 }
 
 TEST_F(SessionTest, UndoDeletesSpacesBetweenLanguages) {

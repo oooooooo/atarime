@@ -18,7 +18,8 @@ Atarime は、日本語と英語の間に Space を入れる人向けの IME で
 | `arigtaou` Space | ありがとう | ローマ字の打ち間違いを 1 か所だけ補正 |
 | `arigtaou` Space Space | ありg他王 | もう一度 Space で、打ったとおりの変換 |
 | `githubnipushsuru` Space | GitHub に push する | 切り替えずに英語を入力 |
-| `GitHub noso-suko-do` Space | GitHub のソースコード | 空白は打っても打たなくても同じ |
+| `Herdrwotukau` Space | Herdr を使う | 辞書にない語も、大文字で始まり、すぐあとに助詞が続けば英語とみなす |
+| `GitHub noso-suko-do` Space | GitHub のソースコード | 大文字で始まる語のあとに空白を打つと、続きはひらがなで表示 |
 | `ikkaime` Space | 1 回目 | 数字が半角なら、日本語との間に半角空白 |
 | `issue` Space | issue | 1 語だけで、日本語として不自然なら英語 |
 | `sake` Space | 酒 | 日本語として自然なら日本語 |

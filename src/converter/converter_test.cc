@@ -4469,6 +4469,20 @@ TEST_F(ConverterNeuralConversionTest, UsesPrecedingTextOnce) {
   EXPECT_EQ(preceding_text, "Google ");
 }
 
+TEST_F(ConverterNeuralConversionTest, KeepsWidthOfTypedLettersAndSpaces) {
+  std::unique_ptr<Converter> converter = CreateStubbedConverter();
+  // The model has only full-width spaces.
+  SetConversion("DB　愛", converter.get());
+  Segments segments;
+  Convert(*converter, "DB あい", &segments);
+  EXPECT_EQ(GetFirstCandidates(segments), "DB 愛");
+
+  SetConversion("MP3　愛", converter.get());
+  segments.Clear();
+  Convert(*converter, "MP3 あい", &segments);
+  EXPECT_EQ(GetFirstCandidates(segments), "MP3 愛");
+}
+
 TEST_F(ConverterNeuralConversionTest, UsesFollowingText) {
   std::unique_ptr<Converter> converter = CreateStubbedConverter();
   std::string following_text;

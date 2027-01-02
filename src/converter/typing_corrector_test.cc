@@ -258,6 +258,28 @@ TEST_F(TypingCorrectorTest, FindsWordsBeginningWithUppercase) {
             "Githubをひらく、ひらく。");
 }
 
+TEST_F(TypingCorrectorTest, FindsJapaneseWithNumbersAfterUppercase) {
+  EXPECT_EQ(Correct("Github1wokaku", "Github1wokaku"), "Github1をかく");
+  EXPECT_EQ(Correct("Githubdesu?", "Githubdesu?"), "Githubです?");
+  EXPECT_EQ(Correct("Github2027", "Github2027"), std::nullopt);
+  EXPECT_EQ(Correct("Hello!", "Hello!"), std::nullopt);
+  EXPECT_EQ(Correct("Github.com/a?b=1", "Github.com/a?b=1"), std::nullopt);
+}
+
+TEST_F(TypingCorrectorTest, FindsJapaneseAfterUnknownUppercaseWords) {
+  EXPECT_EQ(Correct("Herdrwokaku", "Herdrwokaku"), "Herdrをかく");
+  EXPECT_EQ(Correct("Atarimewokaku", "Atarimewokaku"), "Atarimeをかく");
+  EXPECT_EQ(Correct("Herdr11wokaku", "Herdr11wokaku"), "Herdr11をかく");
+  EXPECT_EQ(Correct("kyouhaHerdrwokaku", "きょうはHerdrwokaku"),
+            "きょうはHerdrをかく");
+  // "Toyota" is in the list but is also readable as Japanese.
+  EXPECT_EQ(Correct("Toyotawokaku", "Toyotawokaku"), "Toyotaをかく");
+  EXPECT_EQ(Correct("Rustdekaku", "Rustdekaku"), "Rustでかく");
+  // "no" and "de" are parts of the names.
+  EXPECT_EQ(Correct("Pomerano", "Pomerano"), std::nullopt);
+  EXPECT_EQ(Correct("Verdenobit", "Verdenobit"), std::nullopt);
+}
+
 TEST_F(TypingCorrectorTest, KeepsJapaneseAfterUppercaseWords) {
   // The composer makes kana again after two or more uppercase letters.
   EXPECT_EQ(Correct("kyouhaPDFdesu", "きょうはPDFです"), std::nullopt);
@@ -294,6 +316,17 @@ TEST_F(TypingCorrectorTest, FindsJapaneseBetweenSpaces) {
             "GitHub のほんとそれをひらく");
   EXPECT_EQ(correct("GitHub - PDF wokaku?"), "GitHub - PDF をかく?");
   EXPECT_EQ(correct("GitHub nobranchwohiraku"), "GitHub のbranchをひらく");
+}
+
+TEST_F(TypingCorrectorTest, UsesKanaAfterSpace) {
+  // The composer makes kana after the space that follows an uppercase word.
+  EXPECT_EQ(Correct("GitHub nosettei", "GitHub のせってい"),
+            "GitHub のせってい");
+  EXPECT_EQ(Correct("GitHub nobranch", "GitHub のbらんch"), "GitHub のbranch");
+  EXPECT_EQ(Correct("GitHub no", "GitHub の"), "GitHub の");
+  EXPECT_EQ(Correct("GitHub branch", "GitHub bらんch"), "GitHub branch");
+  EXPECT_EQ(Correct("Hello world", "Hello をrld"), "Hello world");
+  EXPECT_EQ(Correct("iPhone wokaku", "いPhone をかく"), "iPhone をかく");
 }
 
 TEST_F(TypingCorrectorTest, KeepsEnglishSentences) {

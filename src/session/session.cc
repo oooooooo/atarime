@@ -2397,9 +2397,10 @@ bool Session::Convert(commands::Command* command) {
 
   // TODO(komatsu): Make a function like ConvertOrSpace.
   // Handle a space key on the ASCII composition mode.
-  if (context_->state() == ImeContext::COMPOSITION &&
-      (context_->composer().GetInputMode() == transliteration::HALF_ASCII ||
-       context_->composer().GetInputMode() == transliteration::FULL_ASCII) &&
+  const bool is_ascii_mode =
+      context_->composer().GetInputMode() == transliteration::HALF_ASCII ||
+      context_->composer().GetInputMode() == transliteration::FULL_ASCII;
+  if (context_->state() == ImeContext::COMPOSITION && is_ascii_mode &&
       command->input().key().has_special_key() &&
       command->input().key().special_key() == commands::KeyEvent::SPACE) {
     // TODO(komatsu): Consider FullWidth Space too.
@@ -2442,13 +2443,20 @@ bool Session::Convert(commands::Command* command) {
         return InsertCharacter(command);
       }
     }
+  }
 
-    if (!composition.empty()) {
-      DCHECK_EQ(' ', composition[composition.size() - 1]);
-      // Delete the last space.
-      context_->mutable_composer()->Backspace();
-      ClearUndoContext();
-    }
+  // The mode is not ASCII after an uppercase word and SPACE, but SPACE made a
+  // half-width space. Full-width ones were inserted on purpose.
+  if (context_->state() == ImeContext::COMPOSITION &&
+      (is_ascii_mode ||
+       (absl::c_any_of(composition, absl::ascii_isupper) &&
+        context_->composer().GetStringForPreedit().ends_with(' '))) &&
+      command->input().key().special_key() == commands::KeyEvent::SPACE &&
+      composition.ends_with(' ') &&
+      context_->composer().GetLength() == context_->composer().GetCursor()) {
+    // Delete the last space.
+    context_->mutable_composer()->Backspace();
+    ClearUndoContext();
   }
 
   if (!context_->mutable_converter()->Convert(

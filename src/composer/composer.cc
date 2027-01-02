@@ -38,10 +38,12 @@
 #include <utility>
 #include <vector>
 
+#include "absl/algorithm/container.h"
 #include "absl/base/no_destructor.h"
 #include "absl/container/btree_set.h"
 #include "absl/log/check.h"
 #include "absl/log/log.h"
+#include "absl/strings/ascii.h"
 #include "absl/strings/str_cat.h"
 #include "absl/strings/string_view.h"
 #include "absl/time/time.h"
@@ -850,6 +852,20 @@ bool Composer::InsertCharacterKeyAndPreedit(const absl::string_view key,
   return ProcessCompositionInput(std::move(input));
 }
 
+namespace {
+// Returns false if `raw` begins with a URL or a Windows path, which also
+// switches to the temporary ASCII mode.
+bool HasUppercaseWord(absl::string_view raw) {
+  for (size_t size = 1; size <= raw.size(); ++size) {
+    if (ModeSwitchingHandler::GetModeSwitchingRule(raw.substr(0, size))
+            .input_mode == ModeSwitchingHandler::HALF_ALPHANUMERIC) {
+      return false;
+    }
+  }
+  return absl::c_any_of(raw, absl::ascii_isupper);
+}
+}  // namespace
+
 bool Composer::InsertCharacterKeyEvent(const commands::KeyEvent& key) {
   if (!EnableInsert()) {
     return false;
@@ -914,7 +930,12 @@ bool Composer::InsertCharacterKeyEvent(const commands::KeyEvent& key) {
     // Kana or Romaji.
     const uint32_t modifiers = KeyEventUtil::GetModifiers(key);
     ApplyTemporaryInputMode(input.raw(), KeyEventUtil::HasCaps(modifiers));
+    const bool is_space = input.raw() == " ";
     ProcessCompositionInput(std::move(input));
+    if (is_space && input_mode_ == transliteration::HALF_ASCII &&
+        HasUppercaseWord(GetRawString())) {
+      SetInputMode(comeback_input_mode_);
+    }
   }
 
   if (comeback_input_mode_ == input_mode_) {
