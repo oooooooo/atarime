@@ -31,6 +31,7 @@
 
 #include <windows.h>
 
+#include <cstdint>
 #include <filesystem>
 #include <fstream>
 #include <string>
@@ -47,7 +48,7 @@ namespace {
 
 namespace fs = std::filesystem;
 
-constexpr wchar_t kImportRegValue[] = L"ImportOldProfile";
+constexpr wchar_t kUpdatedAtRegValue[] = L"OldVersionReplacedAt";
 constexpr wchar_t kImportedFile[] = L".imported_old_profile";
 constexpr wchar_t kTemporaryExtension[] = L".importing";
 
@@ -58,19 +59,32 @@ bool IsPartOfProfile(const fs::path& path) {
   return extension != L".ipc" && extension != L".lock" && extension != L".log";
 }
 
+uint64_t ToInteger(const FILETIME& time) {
+  return ULARGE_INTEGER{{time.dwLowDateTime, time.dwHighDateTime}}.QuadPart;
+}
+
+bool IsDirectoryMadeBefore(const fs::path& path, uint64_t time) {
+  WIN32_FILE_ATTRIBUTE_DATA data = {};
+  return ::GetFileAttributesEx(path.c_str(), GetFileExInfoStandard, &data) &&
+         (data.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) != 0 &&
+         ToInteger(data.ftCreationTime) <= time;
+}
+
 // Copies through a temporary file so that a failure does not leave a part of
-// the file under the final name.
+// the file under the final name. The temporary file stays after a failure. It
+// tells the next call to replace the file, which the converter has made in the
+// meantime without the learned words.
 bool CopyFileIfMissing(const fs::path& from, const fs::path& to) {
+  const fs::path temporary = to.wstring() + kTemporaryExtension;
   std::error_code error;
-  if (fs::exists(to, error)) {
+  if (fs::exists(to, error) && !fs::exists(temporary, error)) {
     return true;
   }
-  const fs::path temporary = to.wstring() + kTemporaryExtension;
   if (!::CopyFile(from.c_str(), temporary.c_str(), FALSE) ||
-      !::MoveFileEx(temporary.c_str(), to.c_str(), 0)) {
+      !::MoveFileEx(temporary.c_str(), to.c_str(), MOVEFILE_REPLACE_EXISTING)) {
     LOG(ERROR) << "Cannot copy " << WideToUtf8(from.wstring()) << ": "
                << ::GetLastError();
-    ::DeleteFile(temporary.c_str());
+    std::ofstream(temporary, std::ios::app);
     return false;
   }
   return true;
@@ -78,13 +92,16 @@ bool CopyFileIfMissing(const fs::path& from, const fs::path& to) {
 
 }  // namespace
 
-bool CopyOldProfile(const fs::path& old_dir, const fs::path& new_dir) {
+bool CopyOldProfile(const fs::path& old_dir, const fs::path& new_dir,
+                    uint64_t updated_at) {
   std::error_code error;
-  if (fs::exists(new_dir / kImportedFile, error) ||
-      !fs::is_directory(old_dir, error)) {
+  if (fs::exists(new_dir / kImportedFile, error)) {
     return true;
   }
   fs::create_directories(new_dir, error);
+  if (!IsDirectoryMadeBefore(old_dir, updated_at)) {
+    return std::ofstream(new_dir / kImportedFile).good();
+  }
   bool succeeded = true;
   fs::directory_iterator it(old_dir, error);
   for (const fs::directory_iterator end; !error && it != end;
@@ -102,18 +119,19 @@ bool CopyOldProfile(const fs::path& old_dir, const fs::path& new_dir) {
 }
 
 bool RequestImportOfOldProfile() {
-  const DWORD value = 1;
-  return ::RegSetKeyValueW(HKEY_LOCAL_MACHINE, kMozcRegKey, kImportRegValue,
-                           REG_DWORD, &value, sizeof(value)) == ERROR_SUCCESS;
+  FILETIME now = {};
+  ::GetSystemTimeAsFileTime(&now);
+  const uint64_t value = ToInteger(now);
+  return ::RegSetKeyValueW(HKEY_LOCAL_MACHINE, kMozcRegKey, kUpdatedAtRegValue,
+                           REG_QWORD, &value, sizeof(value)) == ERROR_SUCCESS;
 }
 
 bool ImportOldProfileIfRequested() {
-  DWORD value = 0;
-  DWORD size = sizeof(value);
-  if (::RegGetValueW(HKEY_LOCAL_MACHINE, kMozcRegKey, kImportRegValue,
-                     RRF_RT_REG_DWORD, nullptr, &value,
-                     &size) != ERROR_SUCCESS ||
-      value != 1) {
+  uint64_t updated_at = 0;
+  DWORD size = sizeof(updated_at);
+  if (::RegGetValueW(HKEY_LOCAL_MACHINE, kMozcRegKey, kUpdatedAtRegValue,
+                     RRF_RT_REG_QWORD, nullptr, &updated_at,
+                     &size) != ERROR_SUCCESS) {
     return false;
   }
   const fs::path new_dir = Utf8ToWide(SystemUtil::GetUserProfileDirectory());
@@ -121,7 +139,7 @@ bool ImportOldProfileIfRequested() {
   if (fs::exists(new_dir / kImportedFile, error)) {
     return false;
   }
-  if (!CopyOldProfile(new_dir.parent_path() / L"Mozc", new_dir)) {
+  if (!CopyOldProfile(new_dir.parent_path() / L"Mozc", new_dir, updated_at)) {
     LOG(ERROR) << "Cannot copy all the files of the old profile";
   }
   return true;

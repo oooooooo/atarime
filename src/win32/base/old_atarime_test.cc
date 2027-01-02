@@ -31,6 +31,7 @@
 
 #include <windows.h>
 
+#include <cstdint>
 #include <filesystem>
 #include <fstream>
 #include <iterator>
@@ -55,6 +56,15 @@ std::string Read(const fs::path& path) {
   return std::string(std::istreambuf_iterator<char>(stream), {});
 }
 
+uint64_t Now() {
+  ULARGE_INTEGER time = {};
+  FILETIME file_time = {};
+  ::GetSystemTimePreciseAsFileTime(&file_time);
+  time.LowPart = file_time.dwLowDateTime;
+  time.HighPart = file_time.dwHighDateTime;
+  return time.QuadPart;
+}
+
 class CopyOldProfileTest : public ::testing::Test {
  protected:
   void SetUp() override { fs::create_directory(old_); }
@@ -69,7 +79,7 @@ TEST_F(CopyOldProfileTest, KeepsSettingsAndLearnedWordsInBothFolders) {
   Write(old_ / L".history.db", "learned words");
   ::SetFileAttributes((old_ / L".history.db").c_str(), FILE_ATTRIBUTE_HIDDEN);
 
-  EXPECT_TRUE(CopyOldProfile(old_, new_));
+  EXPECT_TRUE(CopyOldProfile(old_, new_, Now()));
 
   EXPECT_EQ(Read(new_ / L"config1.db"), "settings");
   EXPECT_EQ(Read(new_ / L".history.db"), "learned words");
@@ -82,18 +92,18 @@ TEST_F(CopyOldProfileTest, DoesNotReplaceNewerFiles) {
   Write(old_ / L"config1.db", "old settings");
   Write(new_ / L"config1.db", "new settings");
 
-  EXPECT_TRUE(CopyOldProfile(old_, new_));
+  EXPECT_TRUE(CopyOldProfile(old_, new_, Now()));
 
   EXPECT_EQ(Read(new_ / L"config1.db"), "new settings");
 }
 
 TEST_F(CopyOldProfileTest, CopiesOnlyOnce) {
   Write(old_ / L"config1.db", "settings");
-  EXPECT_TRUE(CopyOldProfile(old_, new_));
+  EXPECT_TRUE(CopyOldProfile(old_, new_, Now()));
   fs::remove(new_ / L"config1.db");
 
   // The user has reset the settings of Atarime. Do not bring the old ones back.
-  EXPECT_TRUE(CopyOldProfile(old_, new_));
+  EXPECT_TRUE(CopyOldProfile(old_, new_, Now()));
 
   EXPECT_FALSE(fs::exists(new_ / L"config1.db"));
 }
@@ -105,10 +115,12 @@ TEST_F(CopyOldProfileTest, CopiesTheRestNextTimeAfterFailure) {
       ::CreateFile((old_ / L"user_dictionary.db").c_str(), GENERIC_READ, 0,
                    nullptr, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
   ASSERT_NE(locked, INVALID_HANDLE_VALUE);
-  EXPECT_FALSE(CopyOldProfile(old_, new_));
+  EXPECT_FALSE(CopyOldProfile(old_, new_, Now()));
   ::CloseHandle(locked);
+  // The converter has started without the file and made a new one.
+  Write(new_ / L"user_dictionary.db", "");
 
-  EXPECT_TRUE(CopyOldProfile(old_, new_));
+  EXPECT_TRUE(CopyOldProfile(old_, new_, Now()));
 
   EXPECT_EQ(Read(new_ / L"config1.db"), "settings");
   EXPECT_EQ(Read(new_ / L"user_dictionary.db"), "words");
@@ -119,17 +131,35 @@ TEST_F(CopyOldProfileTest, LeavesFilesOfRunningProgramsAndLogs) {
   Write(old_ / L".server.lock", "");
   Write(old_ / L"mozc_server.exe.log", "log");
 
-  EXPECT_TRUE(CopyOldProfile(old_, new_));
+  EXPECT_TRUE(CopyOldProfile(old_, new_, Now()));
 
   EXPECT_FALSE(fs::exists(new_ / L".session.ipc"));
   EXPECT_FALSE(fs::exists(new_ / L".server.lock"));
   EXPECT_FALSE(fs::exists(new_ / L"mozc_server.exe.log"));
 }
 
-TEST_F(CopyOldProfileTest, SucceedsWithoutOldProfile) {
+TEST_F(CopyOldProfileTest, DoesNotTakeWordsOfMozcUsedLater) {
   fs::remove(old_);
+  EXPECT_TRUE(CopyOldProfile(old_, new_, Now()));
+  fs::create_directory(old_);
+  Write(old_ / L"boundary.db", "words of Mozc");
 
-  EXPECT_TRUE(CopyOldProfile(old_, new_));
+  EXPECT_TRUE(CopyOldProfile(old_, new_, Now()));
+
+  EXPECT_FALSE(fs::exists(new_ / L"boundary.db"));
+}
+
+TEST_F(CopyOldProfileTest, DoesNotTakeWordsOfMozcInstalledAfterTheUpdate) {
+  fs::remove(old_);
+  const uint64_t updated_at = Now();
+  ::Sleep(50);
+  fs::create_directory(old_);
+  Write(old_ / L"boundary.db", "words of Mozc");
+
+  // The user starts Atarime for the first time after using Mozc.
+  EXPECT_TRUE(CopyOldProfile(old_, new_, updated_at));
+
+  EXPECT_FALSE(fs::exists(new_ / L"boundary.db"));
 }
 
 }  // namespace

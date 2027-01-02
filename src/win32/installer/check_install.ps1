@@ -24,6 +24,8 @@ $programs = ${env:ProgramFiles(x86)}
 $profiles = Join-Path $env:USERPROFILE 'AppData\LocalLow'
 $mozcTip = '{10A67BC8-22FA-4A59-90DC-2546652C56BF}'
 $atarimeTip = '{275DCF4C-ED87-4B6C-97F2-D9424EE1A750}'
+# Mozc and Atarime both write this value, because the programs have the same name.
+$sysProcs = 'SYSTEM\CurrentControlSet\Control\Terminal Server\SysProcs'
 $failures = [Collections.Generic.List[string]]::new()
 
 function Invoke-Msi([string]$action, [string]$path) {
@@ -110,6 +112,9 @@ Set-Content "$work\mozc.wxs" @"
           <RegistryValue Root="HKLM" Key="SOFTWARE\Classes\CLSID\$mozcTip\InprocServer32"
                          Type="string" Value="[MozcDir]mozc_tip32.dll" />
         </Component>
+        <Component Id="SysProcs">
+          <RegistryValue Root="HKLM" Key="$sysProcs" Name="mozc_server.exe" Value="0" Type="integer" />
+        </Component>
       </Directory>
     </StandardDirectory>
   </Package>
@@ -130,6 +135,8 @@ Assert 'the learned words of Mozc are not taken' (-not (Test-Path "$profiles\Ata
 Invoke-Msi '/x' $Msi
 Assert 'Mozc stays after uninstalling Atarime' (
     (Get-Product 'Mozc').Count -eq 1 -and (Test-Path "$programs\Mozc\mozc_server.exe"))
+Assert 'the registry value that Mozc shares with Atarime stays' (
+    $null -ne (Get-ItemProperty "HKLM:\$sysProcs").'mozc_server.exe')
 
 if ($failures.Count -gt 0) {
   [Console]::Error.WriteLine("check_install: wrong: $($failures -join '; ')")

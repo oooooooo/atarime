@@ -35,6 +35,7 @@
 
 #include <guiddef.h>
 
+#include <cstdint>
 #include <filesystem>
 
 namespace mozc {
@@ -59,16 +60,19 @@ inline constexpr GUID kOldProfile = {
 
 // Copies the settings and the learned words to |new_dir|, without replacing
 // existing files. Does nothing after it has succeeded once. Returns false if a
-// file could not be copied.
+// file could not be copied, and copies that file next time.
+// Ignores |old_dir| if it was made after |updated_at| (in the unit of
+// FILETIME), because it then belongs to Mozc.
 bool CopyOldProfile(const std::filesystem::path& old_dir,
-                    const std::filesystem::path& new_dir);
+                    const std::filesystem::path& new_dir, uint64_t updated_at);
 
-// Records for all the users of the computer that the old version was installed.
-// Needs the administrative privileges.
+// Records for all the users of the computer that the old version was replaced
+// now. Needs the administrative privileges.
 bool RequestImportOfOldProfile();
 
 // Copies the profile of the current user if the old version was installed.
-// Otherwise the old folder belongs to Mozc. Returns true if it has tried to copy.
+// Otherwise the old folder belongs to Mozc. Returns true if it has tried to
+// copy.
 bool ImportOldProfileIfRequested();
 
 }  // namespace win32

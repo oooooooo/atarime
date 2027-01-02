@@ -638,6 +638,8 @@ UINT __stdcall FindOldAtarime(MSIHANDLE msi_handle) {
 UINT __stdcall UnregisterOldTip(MSIHANDLE msi_handle) {
   DEBUG_BREAK_FOR_DEBUGGER();
   UnregisterTextService(mozc::win32::kOldTextService);
+  // ImportOldProfile and the converter read this. It is here because they run
+  // without the administrative privileges.
   return mozc::win32::RequestImportOfOldProfile() ? ERROR_SUCCESS
                                                   : ERROR_INSTALL_FAILURE;
 }
