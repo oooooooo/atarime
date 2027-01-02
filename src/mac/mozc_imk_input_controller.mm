@@ -197,6 +197,53 @@ NSString *CurrentModeId() {
   return mode_id;
 }
 
+// True after the user has left this IME for another input source, such as ABC.
+bool g_other_source_selected = false;
+
+bool IsThisImeSelected() {
+  TISInputSourceRef source = TISCopyCurrentKeyboardInputSource();
+  if (source == nullptr) {
+    return false;
+  }
+  NSString *bundle_id =
+      (__bridge NSString *)TISGetInputSourceProperty(source, kTISPropertyBundleID);
+  const bool result = [bundle_id isEqualToString:[[NSBundle mainBundle] bundleIdentifier]];
+  CFRelease(source);
+  return result;
+}
+
+// Records which modes of this IME the user has enabled in the system settings.
+void LogModes() {
+  NSDictionary *filter =
+      @{(__bridge NSString *)kTISPropertyBundleID : [[NSBundle mainBundle] bundleIdentifier]};
+  NSArray *sources =
+      CFBridgingRelease(TISCreateInputSourceList((__bridge CFDictionaryRef)filter, true));
+  for (id object in sources) {
+    TISInputSourceRef source = (__bridge TISInputSourceRef)object;
+    CFBooleanRef enabled = static_cast<CFBooleanRef>(
+        TISGetInputSourceProperty(source, kTISPropertyInputSourceIsEnabled));
+    os_log(ProbeLog(), "mode %{public}@ enabled=%{public}d",
+           (__bridge NSString *)TISGetInputSourceProperty(source, kTISPropertyInputSourceID),
+           enabled != nullptr && CFBooleanGetValue(enabled));
+  }
+}
+
+void StartObservingInputSource() {
+  static dispatch_once_t once;
+  dispatch_once(&once, ^{
+    LogModes();
+    [[NSDistributedNotificationCenter defaultCenter]
+        addObserverForName:(__bridge NSString *)kTISNotifySelectedKeyboardInputSourceChanged
+                    object:nil
+                     queue:[NSOperationQueue mainQueue]
+                usingBlock:^(NSNotification *notification) {
+                  g_other_source_selected = !IsThisImeSelected();
+                  os_log(ProbeLog(), "source changed other=%{public}d system=%{public}@",
+                         g_other_source_selected, CurrentModeId());
+                }];
+  });
+}
+
 // Chromium gives this attribute only for the fields in web pages. Before a field
 // gets the focus, macOS returns a default list with another name of it.
 bool IsPageField(id client) {
@@ -254,6 +301,7 @@ void LogProbe(const char *event, id controller, id client, CompositionMode mode)
   } else {
     self = [super initWithServer:server delegate:delegate client:inputClient];
     imkClientForTest_ = nil;
+    StartObservingInputSource();
   }
   if (!self) {
     return self;
@@ -393,9 +441,12 @@ void LogProbe(const char *event, id controller, id client, CompositionMode mode)
     new_mode = mozc::commands::DIRECT;
   }
 
+  // The user has just chosen this IME, for example with Ctrl+Space. The focus has not moved.
+  const bool chosenByUser = std::exchange(g_other_source_selected, false);
+  os_log(ProbeLog(), "chosen by user=%{public}d", chosenByUser);
   if (turnOffOnSetValue_) {
     turnOffOnSetValue_ = false;
-    if (new_mode != mozc::commands::DIRECT) {
+    if (!chosenByUser && new_mode != mozc::commands::DIRECT) {
       new_mode = mozc::commands::DIRECT;
       // Selecting a mode here would call this method again before it returns.
       [self performSelector:@selector(selectRomanMode) withObject:nil afterDelay:0];
@@ -412,6 +463,11 @@ void LogProbe(const char *event, id controller, id client, CompositionMode mode)
 - (void)selectRomanMode {
   [[self client] selectInputMode:[NSString stringWithUTF8String:kRomanModeId.data()]];
   LogProbe("turned off", self, [self client], mode_);
+  [self performSelector:@selector(logDisplayedMode) withObject:nil afterDelay:0.3];
+}
+
+- (void)logDisplayedMode {
+  LogProbe("after turning off", self, [self client], mode_);
 }
 
 - (void)handleConfig {
