@@ -44,6 +44,11 @@ Space `;` は英語と日本語の変換をトグル
 
 [Releases](https://github.com/oooooooo/atarime/releases)
 
+### macOS 27.3 以降
+
+1. 「プライバシーとセキュリティ」で Atarime を開く
+1. 「プライバシーとセキュリティ」の「システムとアプリの保護の上書き」で /Library/Input Methods/Atarime.app を選んで許可
+
 ## ライセンス
 
 [Mozc](https://github.com/google/mozc) から派生。
