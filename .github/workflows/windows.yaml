@@ -159,6 +159,11 @@ jobs:
           path: ${{ runner.temp }}/bazel_disk_cache
           key: ${{ steps.disk-cache.outputs.cache-primary-key }}${{ job.status != 'success' && format('-{0}', github.run_id) || '' }}
 
+      - name: Check the publisher of the installer
+        shell: pwsh
+        working-directory: .\src
+        run: .\win32\installer\check_publisher.ps1 bazel-bin\win32\installer\Atarime64.msi
+
       - name: upload Atarime64_x64.msi
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a  # v7.0.1
         with:

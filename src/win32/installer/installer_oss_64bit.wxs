@@ -57,8 +57,8 @@
     http://msdn.microsoft.com/en-us/library/aa367850.aspx.
     So we change the product ID for every new version.
   -->
-  <Package Name="Atarime" Language="1041" Codepage="932" Version="$(var.MozcVersion)" Manufacturer="Google LLC" UpgradeCode="$(var.UpgradeCode)" InstallerVersion="500">
-    <SummaryInformation Keywords="Installer" Description="Atarime インストーラー" Manufacturer="Google LLC" Codepage="932" />
+  <Package Name="Atarime" Language="1041" Codepage="932" Version="$(var.MozcVersion)" Manufacturer="oooooooo" UpgradeCode="$(var.UpgradeCode)" InstallerVersion="500">
+    <SummaryInformation Keywords="Installer" Description="Atarime インストーラー" Manufacturer="oooooooo" Codepage="932" />
 
     <!--
        While obtaining the OS build number from the registry does not seem to be officially
