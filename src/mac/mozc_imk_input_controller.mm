@@ -47,6 +47,7 @@
 #include <utility>
 
 #import "mac/KeyCodeMap.h"
+#import "mac/command_key_monitor.h"
 #import "mac/renderer_receiver.h"
 
 #include "absl/log/log.h"
@@ -144,6 +145,11 @@ absl::string_view GetModeId(CompositionMode mode) {
       LOG(ERROR) << "The code should not reach here.";
       return kRomanModeId;
   }
+}
+
+bool IsSentForCommandKey(NSEvent *event) {
+  return CGEventGetIntegerValueField([event CGEvent], kCGEventSourceUserData) ==
+         mozc::mac::kCommandKeyEventMarker;
 }
 
 bool CanOpenLink(absl::string_view bundle_id) {
@@ -829,8 +835,15 @@ bool CanSurroundingText(absl::string_view bundle_id) {
         NSMakeRange(selectedRange.location - kMaxSurroundingLength, kMaxSurroundingLength);
   }
   NSString *precedingString = [[client attributedSubstringFromRange:precedingRange] string];
-  if (precedingString) {
-    context->set_preceding_text([precedingString UTF8String]);
+  if ([precedingString length] > 0 &&
+      CFStringIsSurrogateLowCharacter([precedingString characterAtIndex:0])) {
+    // The range began in the middle of a character such as an emoji.
+    precedingString = [precedingString substringFromIndex:1];
+  }
+  // This is null if the text has a broken character.
+  const char *precedingText = [precedingString UTF8String];
+  if (precedingText != nullptr) {
+    context->set_preceding_text(precedingText);
     DLOG(INFO) << "preceding_text: \"" << context->preceding_text() << "\"";
   }
   return true;
@@ -858,8 +871,8 @@ bool CanSurroundingText(absl::string_view bundle_id) {
   if ([event type] == NSEventTypeKeyDown) {
     NSTimeInterval currentTime = [[NSDate date] timeIntervalSince1970];
     const NSTimeInterval elapsedTime = currentTime - lastKeyDownTime_;
-    const bool isDoubleTap =
-        ([event keyCode] == lastKeyCode_) && (elapsedTime < kDoubleTapInterval);
+    const bool isDoubleTap = ([event keyCode] == lastKeyCode_) &&
+                             (elapsedTime < kDoubleTapInterval) && !IsSentForCommandKey(event);
     lastKeyDownTime_ = currentTime;
     lastKeyCode_ = [event keyCode];
 

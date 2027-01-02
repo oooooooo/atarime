@@ -57,6 +57,7 @@ void PostKey(CGKeyCode key_code) {
   for (const bool is_down : {true, false}) {
     CGEventRef event = CGEventCreateKeyboardEvent(nullptr, key_code, is_down);
     CGEventSetFlags(event, CGEventFlags{});
+    CGEventSetIntegerValueField(event, kCGEventSourceUserData, kCommandKeyEventMarker);
     CGEventPost(kCGHIDEventTap, event);
     CFRelease(event);
   }

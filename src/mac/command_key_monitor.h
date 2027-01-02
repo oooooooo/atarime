@@ -30,7 +30,13 @@
 #ifndef MOZC_MAC_COMMAND_KEY_MONITOR_H_
 #define MOZC_MAC_COMMAND_KEY_MONITOR_H_
 
+#include <cstdint>
+
 namespace mozc::mac {
+
+// The value of kCGEventSourceUserData of the keys that are sent for the Command
+// keys, which tells them from the keys that the user pressed.
+inline constexpr int64_t kCommandKeyEventMarker = 0x41544152;
 
 // Sends the Eisu key when the left Command key is pressed alone, and the Kana
 // key when the right one is pressed alone. Japanese keyboards are ignored,

@@ -33,6 +33,7 @@
 #import <Foundation/Foundation.h>
 
 #import "mac/KeyCodeMap.h"
+#import "mac/command_key_monitor.h"
 
 #include <objc/objc-class.h>
 
@@ -380,6 +381,16 @@ BOOL SendKeyEvent(unsigned short keyCode, MozcImkInputController *controller, Mo
                                           isARepeat:NO
                                             keyCode:keyCode];
   return [controller handleEvent:kanaKeyEvent client:client];
+}
+
+// Sends the Eisu or Kana key that is made from a Command key.
+BOOL SendKeyEventOfCommandKey(CGKeyCode keyCode, MozcImkInputController *controller,
+                              MockClient *client) {
+  CGEventRef cgEvent = CGEventCreateKeyboardEvent(nullptr, keyCode, true);
+  CGEventSetIntegerValueField(cgEvent, kCGEventSourceUserData, mac::kCommandKeyEventMarker);
+  NSEvent *event = [NSEvent eventWithCGEvent:cgEvent];
+  CFRelease(cgEvent);
+  return [controller handleEvent:event client:client];
 }
 
 TEST_F(MozcImkInputControllerTest, UpdateComposedString) {
@@ -776,6 +787,36 @@ TEST_F(MozcImkInputControllerTest, DoubleTapEisuCommitRawText) {
               SendCommandWithContext(Type(commands::SessionCommand::COMMIT_RAW_TEXT), _, NotNull()))
       .WillOnce(Return(true));
   EXPECT_EQ(SendKeyEvent(kVK_JIS_Eisu, controller_, mock_client_), YES);
+}
+
+TEST_F(MozcImkInputControllerTest, DoubleTapRightCommandDoesNotUndo) {
+  controller_.mode = commands::HIRAGANA;
+  // No text is selected, so that the double tap of the Kana key would undo.
+  mock_client_.expectedRange = NSMakeRange(1, 0);
+
+  EXPECT_CALL(*mock_mozc_client_,
+              SendCommandWithContext(Type(commands::SessionCommand::UNDO), _, NotNull()))
+      .Times(0);
+  EXPECT_EQ(SendKeyEventOfCommandKey(kVK_JIS_Kana, controller_, mock_client_), YES);
+  EXPECT_EQ(SendKeyEventOfCommandKey(kVK_JIS_Kana, controller_, mock_client_), YES);
+}
+
+TEST_F(MozcImkInputControllerTest, DoubleTapLeftCommandDoesNotCommitRawText) {
+  EXPECT_CALL(*mock_mozc_client_,
+              SendCommandWithContext(Type(commands::SessionCommand::COMMIT_RAW_TEXT), _, NotNull()))
+      .Times(0);
+  EXPECT_EQ(SendKeyEventOfCommandKey(kVK_JIS_Eisu, controller_, mock_client_), YES);
+  EXPECT_EQ(SendKeyEventOfCommandKey(kVK_JIS_Eisu, controller_, mock_client_), YES);
+}
+
+TEST_F(MozcImkInputControllerTest, SurroundingContextDoesNotHaveHalfOfEmoji) {
+  // The emoji has two UTF-16 units, and the last 20 units begin with the second one.
+  [mock_client_ setAttributedString:[[NSAttributedString alloc]
+                                        initWithString:@"🙂1234567890123456789"]];
+  mock_client_.expectedRange = NSMakeRange(21, 0);
+  commands::Context context;
+  [controller_ fillSurroundingContext:&context client:(id)mock_client_];
+  EXPECT_EQ(context.preceding_text(), "1234567890123456789");
 }
 
 TEST_F(MozcImkInputControllerTest, fillSurroundingContext) {
