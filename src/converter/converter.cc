@@ -749,8 +749,8 @@ void Converter::MaybeApplyNeuralConversion(const ConversionRequest& request,
   if (!preceding_text.ends_with(request.context().preceding_text())) {
     preceding_text = request.context().preceding_text();
   }
-  const std::optional<std::string> conversion =
-      neural_converter_->Convert(request.key(), preceding_text);
+  const std::optional<std::string> conversion = neural_converter_->Convert(
+      request.key(), preceding_text, request.context().following_text());
   if (!conversion.has_value()) {
     return;
   }

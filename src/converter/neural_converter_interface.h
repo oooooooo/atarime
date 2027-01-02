@@ -41,11 +41,13 @@ class NeuralConverterInterface {
  public:
   virtual ~NeuralConverterInterface() = default;
 
-  // Converts the kana `reading` with a neural network. `preceding_text` is the
-  // text before it. Returns std::nullopt if no conversion is available in time.
-  // The conversion can have a different reading.
+  // Converts the kana `reading` with a neural network. `preceding_text` and
+  // `following_text` are the text around it. Returns std::nullopt if no
+  // conversion is available in time. The conversion can have a different
+  // reading.
   virtual std::optional<std::string> Convert(
-      absl::string_view reading, absl::string_view preceding_text) const = 0;
+      absl::string_view reading, absl::string_view preceding_text,
+      absl::string_view following_text) const = 0;
 };
 
 }  // namespace mozc

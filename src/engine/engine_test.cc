@@ -143,8 +143,8 @@ TEST_F(EngineTest, ReloadModulesTest) {
 class FakeNeuralConverter : public NeuralConverterInterface {
  public:
   std::optional<std::string> Convert(
-      absl::string_view reading,
-      absl::string_view preceding_text) const override {
+      absl::string_view reading, absl::string_view preceding_text,
+      absl::string_view following_text) const override {
     return "渡しの";
   }
 };

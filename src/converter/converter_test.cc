@@ -4303,14 +4303,20 @@ TEST_F(ConverterTest, StartPredictionRealtimeTopPreservesUserDictionary) {
 class FakeNeuralConverter : public NeuralConverterInterface {
  public:
   explicit FakeNeuralConverter(std::string value,
-                               std::string* last_preceding_text = nullptr)
-      : value_(std::move(value)), last_preceding_text_(last_preceding_text) {}
+                               std::string* last_preceding_text = nullptr,
+                               std::string* last_following_text = nullptr)
+      : value_(std::move(value)),
+        last_preceding_text_(last_preceding_text),
+        last_following_text_(last_following_text) {}
 
   std::optional<std::string> Convert(
-      absl::string_view reading,
-      absl::string_view preceding_text) const override {
+      absl::string_view reading, absl::string_view preceding_text,
+      absl::string_view following_text) const override {
     if (last_preceding_text_ != nullptr) {
       *last_preceding_text_ = std::string(preceding_text);
+    }
+    if (last_following_text_ != nullptr) {
+      *last_following_text_ = std::string(following_text);
     }
     return value_;
   }
@@ -4318,6 +4324,7 @@ class FakeNeuralConverter : public NeuralConverterInterface {
  private:
   const std::string value_;
   std::string* const last_preceding_text_;
+  std::string* const last_following_text_;
 };
 
 class ConverterNeuralConversionTest : public ConverterTest {
@@ -4460,6 +4467,24 @@ TEST_F(ConverterNeuralConversionTest, UsesPrecedingTextOnce) {
   ASSERT_TRUE(converter->ReconstructHistory(&segments, "Google "));
   ASSERT_TRUE(converter->StartConversion(request, &segments));
   EXPECT_EQ(preceding_text, "Google ");
+}
+
+TEST_F(ConverterNeuralConversionTest, UsesFollowingText) {
+  std::unique_ptr<Converter> converter = CreateStubbedConverter();
+  std::string following_text;
+  converter->SetNeuralConverter(
+      std::make_unique<FakeNeuralConverter>("愛", nullptr, &following_text));
+  commands::Context context;
+  context.set_following_text("を語る");
+  const ConversionRequest request =
+      ConversionRequestBuilder()
+          .SetContextView(context)
+          .SetOptions({.use_neural_conversion = true})
+          .SetKey("あい")
+          .Build();
+  Segments segments;
+  ASSERT_TRUE(converter->StartConversion(request, &segments));
+  EXPECT_EQ(following_text, "を語る");
 }
 
 TEST_F(ConverterNeuralConversionTest, SuppressedWordIsNotInserted) {

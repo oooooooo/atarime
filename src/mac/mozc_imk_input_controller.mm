@@ -841,6 +841,25 @@ bool CanSurroundingText(absl::string_view bundle_id) {
     context->set_preceding_text(precedingText);
     DLOG(INFO) << "preceding_text: \"" << context->preceding_text() << "\"";
   }
+
+  const NSInteger selectionEnd = NSMaxRange(selectedRange);
+  if (selectionEnd >= totalLength) {
+    return true;
+  }
+  const NSRange followingRange =
+      NSMakeRange(selectionEnd, MIN(totalLength - selectionEnd, kMaxSurroundingLength));
+  NSString *followingString = [[client attributedSubstringFromRange:followingRange] string];
+  const NSUInteger followingLength = [followingString length];
+  if (followingLength > 0 &&
+      CFStringIsSurrogateHighCharacter([followingString characterAtIndex:followingLength - 1])) {
+    // The range ended in the middle of a character such as an emoji.
+    followingString = [followingString substringToIndex:followingLength - 1];
+  }
+  const char *followingText = [followingString UTF8String];
+  if (followingText != nullptr) {
+    context->set_following_text(followingText);
+    DLOG(INFO) << "following_text: \"" << context->following_text() << "\"";
+  }
   return true;
 }
 

@@ -97,13 +97,13 @@ _WINDOWS_FILES = {
 copy_file(
     name = "copy_model",
     src = "@zenz_model//file",
-    out = "zenz-v3.1-small.gguf",
+    out = "zenz-v3.2-small.gguf",
     visibility = ["//win32/installer:__pkg__"],
 )
 
 filegroup(
     name = "neural_conversion",
-    srcs = [":zenz-v3.1-small.gguf"] + select({
+    srcs = [":zenz-v3.2-small.gguf"] + select({
         "@platforms//os:linux": [":" + name for name in _LINUX_FILES],
         "@platforms//os:macos": [":" + name for name in _MACOS_FILES],
         "@platforms//os:windows": [":" + name for name in _WINDOWS_FILES],

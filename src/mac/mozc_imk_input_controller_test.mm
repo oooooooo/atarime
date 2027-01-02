@@ -816,6 +816,13 @@ TEST_F(MozcImkInputControllerTest, SurroundingContextDoesNotHaveHalfOfEmoji) {
   commands::Context context;
   [controller_ fillSurroundingContext:&context client:(id)mock_client_];
   EXPECT_EQ(context.preceding_text(), "1234567890123456789");
+
+  // The 20 units after the cursor end with the first unit of the emoji.
+  [mock_client_
+      setAttributedString:[[NSAttributedString alloc] initWithString:@"1234567890123456789🙂"]];
+  mock_client_.expectedRange = NSMakeRange(0, 0);
+  [controller_ fillSurroundingContext:&context client:(id)mock_client_];
+  EXPECT_EQ(context.following_text(), "1234567890123456789");
 }
 
 TEST_F(MozcImkInputControllerTest, fillSurroundingContext) {
@@ -824,6 +831,8 @@ TEST_F(MozcImkInputControllerTest, fillSurroundingContext) {
   commands::Context context;
   [controller_ fillSurroundingContext:&context client:(id)mock_client_];
   EXPECT_EQ(context.preceding_text(), "ab");
+  // "c" is selected.
+  EXPECT_EQ(context.following_text(), "de");
   EXPECT_EQ([mock_client_ getCounter:"selectedRange"], 1);
   EXPECT_EQ([mock_client_ getCounter:"markedRange"], 0);
 
@@ -833,6 +842,7 @@ TEST_F(MozcImkInputControllerTest, fillSurroundingContext) {
   mock_client_.expectedRange = NSMakeRange(1, 0);
   [controller_ fillSurroundingContext:&context client:(id)mock_client_];
   EXPECT_EQ(context.preceding_text(), "0");
+  EXPECT_EQ(context.following_text(), "12345678901234567890");
   EXPECT_EQ([mock_client_ getCounter:"selectedRange"], 2);
   EXPECT_EQ([mock_client_ getCounter:"markedRange"], 0);
 
@@ -852,6 +862,7 @@ TEST_F(MozcImkInputControllerTest, fillSurroundingContext) {
   mock_client_.expectedRange = NSMakeRange(3, 3);
   [controller_ fillSurroundingContext:&context client:(id)mock_client_];
   EXPECT_EQ(context.preceding_text(), "012");
+  EXPECT_EQ(context.following_text(), "345");
   EXPECT_EQ([mock_client_ getCounter:"selectedRange"], 4);
   EXPECT_EQ([mock_client_ getCounter:"markedRange"], 0);
 }

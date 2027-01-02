@@ -65,7 +65,7 @@
 namespace mozc {
 namespace {
 
-constexpr absl::string_view kModelFile = "zenz-v3.1-small.gguf";
+constexpr absl::string_view kModelFile = "zenz-v3.2-small.gguf";
 #ifdef _WIN32
 constexpr absl::string_view kGgmlFile = "ggml.dll";
 constexpr absl::string_view kLlamaFile = "llama.dll";
@@ -81,11 +81,12 @@ constexpr absl::string_view kLlamaFile = "libllama.so";
 // https://github.com/azooKey/AzooKeyKanaKanjiConverter/blob/main/Docs/zenzai.md
 constexpr char32_t kInputTag = U'\uEE00';
 constexpr char32_t kOutputTag = U'\uEE01';
-constexpr char32_t kContextTag = U'\uEE02';
+constexpr char32_t kPrecedingTextTag = U'\uEE02';
+constexpr char32_t kFollowingTextTag = U'\uEE07';
 constexpr char32_t kLastTag = U'\uEE0F';
 
 // The length used by azooKey.
-constexpr size_t kMaxPrecedingTextSize = 40;
+constexpr size_t kMaxSurroundingTextSize = 40;
 // The number of tokens of the prompt and the conversion.
 constexpr int kContextSize = 512;
 constexpr int kMaxThreads = 4;
@@ -187,16 +188,24 @@ std::u32string ToPromptText(absl::string_view text) {
 }
 
 std::string MakePrompt(absl::string_view reading,
-                       absl::string_view preceding_text) {
+                       absl::string_view preceding_text,
+                       absl::string_view following_text) {
   // Only the line of the cursor.
-  std::u32string context = ToPromptText(
+  std::u32string preceding = ToPromptText(
       preceding_text.substr(preceding_text.find_last_of("\r\n") + 1));
-  if (context.size() > kMaxPrecedingTextSize) {
-    context.erase(0, context.size() - kMaxPrecedingTextSize);
+  if (preceding.size() > kMaxSurroundingTextSize) {
+    preceding.erase(0, preceding.size() - kMaxSurroundingTextSize);
   }
+  const std::u32string following =
+      ToPromptText(
+          following_text.substr(0, following_text.find_first_of("\r\n")))
+          .substr(0, kMaxSurroundingTextSize);
   std::u32string prompt;
-  if (!context.empty()) {
-    prompt += kContextTag + context;
+  if (!preceding.empty()) {
+    prompt += kPrecedingTextTag + preceding;
+  }
+  if (!following.empty()) {
+    prompt += kFollowingTextTag + following;
   }
   prompt += kInputTag;
   prompt += ToPromptText(japanese_util::HiraganaToKatakana(reading));
@@ -349,8 +358,9 @@ NeuralConverter::NeuralConverter(std::string directory, absl::Duration timeout)
 NeuralConverter::~NeuralConverter() = default;
 
 std::optional<std::string> NeuralConverter::Convert(
-    absl::string_view reading, absl::string_view preceding_text) const {
-  return model_->Convert(MakePrompt(reading, preceding_text),
+    absl::string_view reading, absl::string_view preceding_text,
+    absl::string_view following_text) const {
+  return model_->Convert(MakePrompt(reading, preceding_text, following_text),
                          absl::Now() + timeout_);
 }
 

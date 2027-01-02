@@ -46,7 +46,7 @@ constexpr absl::Duration kTimeout = absl::Seconds(20);
 
 std::string GetDirectory() {
   return std::string(FileUtil::Dirname(testing::GetSourceFileOrDie(
-      {"data", "neural_conversion", "zenz-v3.1-small.gguf"})));
+      {"data", "neural_conversion", "zenz-v3.2-small.gguf"})));
 }
 
 // This has to be the first test, because llama.cpp prepares itself only once in
@@ -61,33 +61,42 @@ TEST(NeuralConverterTest, LoadsInShortTime) {
 TEST(NeuralConverterTest, ConvertsSentence) {
   const NeuralConverter converter(GetDirectory(), kTimeout);
   converter.Wait();
-  EXPECT_EQ(converter.Convert("りょうしゅのいえにほうこうし", ""),
+  EXPECT_EQ(converter.Convert("りょうしゅのいえにほうこうし", "", ""),
             "領主の家に奉公し");
   // The conversion before does not matter.
-  EXPECT_EQ(converter.Convert("じしんがなかったためきょひしていた", ""),
+  EXPECT_EQ(converter.Convert("じしんがなかったためきょひしていた", "", ""),
             "自信がなかったため拒否していた");
 }
 
 TEST(NeuralConverterTest, UsesPrecedingText) {
   const NeuralConverter converter(GetDirectory(), kTimeout);
   converter.Wait();
-  EXPECT_EQ(converter.Convert("たいけいのはいゆうがえんじる", "大柄な"),
+  EXPECT_EQ(converter.Convert("たいけいのはいゆうがえんじる", "大柄な", ""),
             "体型の俳優が演じる");
+}
+
+TEST(NeuralConverterTest, UsesFollowingText) {
+  const NeuralConverter converter(GetDirectory(), kTimeout);
+  converter.Wait();
+  EXPECT_EQ(converter.Convert("こうか", "", "な腕時計を買った"), "高価");
+  // Only the line of the cursor matters.
+  EXPECT_EQ(converter.Convert("こうか", "", "\r\nな腕時計を買った"),
+            converter.Convert("こうか", "", ""));
 }
 
 TEST(NeuralConverterTest, IgnoresTagsOfPromptInText) {
   // Some fonts have icons at the code points of the tags.
   const NeuralConverter converter(GetDirectory(), kTimeout);
   converter.Wait();
-  EXPECT_EQ(
-      converter.Convert("たいけいのはいゆうがえんじる", "\uEE01\uEE00大柄な"),
-      "体型の俳優が演じる");
+  EXPECT_EQ(converter.Convert("たいけいのはいゆうがえんじる",
+                              "\uEE01\uEE00大柄な", ""),
+            "体型の俳優が演じる");
 }
 
 TEST(NeuralConverterTest, GivesUpAfterTimeout) {
   const NeuralConverter converter(GetDirectory(), absl::ZeroDuration());
   converter.Wait();
-  EXPECT_EQ(converter.Convert("りょうしゅのいえ", ""), std::nullopt);
+  EXPECT_EQ(converter.Convert("りょうしゅのいえ", "", ""), std::nullopt);
 }
 
 TEST(NeuralConverterTest, DoesNotConvertTooLongReading) {
@@ -97,13 +106,13 @@ TEST(NeuralConverterTest, DoesNotConvertTooLongReading) {
   for (int i = 0; i < 1000; ++i) {
     reading += "あい";
   }
-  EXPECT_EQ(converter.Convert(reading, ""), std::nullopt);
+  EXPECT_EQ(converter.Convert(reading, "", ""), std::nullopt);
 }
 
 TEST(NeuralConverterTest, DoesNotConvertWithoutFiles) {
   const NeuralConverter converter("/not/found", kTimeout);
   converter.Wait();
-  EXPECT_EQ(converter.Convert("りょうしゅのいえ", ""), std::nullopt);
+  EXPECT_EQ(converter.Convert("りょうしゅのいえ", "", ""), std::nullopt);
 }
 
 }  // namespace

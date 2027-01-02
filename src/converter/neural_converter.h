@@ -50,8 +50,8 @@ class NeuralConverter final : public NeuralConverterInterface {
   ~NeuralConverter() override;
 
   std::optional<std::string> Convert(
-      absl::string_view reading,
-      absl::string_view preceding_text) const override;
+      absl::string_view reading, absl::string_view preceding_text,
+      absl::string_view following_text) const override;
 
   // Waits until the files are loaded.
   void Wait() const;

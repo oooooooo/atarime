@@ -417,12 +417,12 @@ http_archive(
     url = "https://github.com/ggml-org/llama.cpp/releases/download/b13368/llama-b13368-bin-win-cpu-x64.zip",
 )
 
-# zenz-v3.1-small (CC BY-SA 4.0), a kana-kanji conversion model.
+# zenz-v3.2-small (CC BY-SA 4.0), a kana-kanji conversion model.
 http_file(
     name = "zenz_model",
-    downloaded_file_path = "zenz-v3.1-small.gguf",
-    sha256 = "4de930c06bef8c263aa1aa40684af206db4ce1b96375b3b8ed0ea508e0b14f6c",
-    url = "https://huggingface.co/Miwa-Keita/zenz-v3.1-small-gguf/resolve/ddf6e44b2e05ab7ea9a3e31559c5e7948761365c/ggml-model-Q5_K_M.gguf",
+    downloaded_file_path = "zenz-v3.2-small.gguf",
+    sha256 = "29c223d4c23327b80fd13ebb5ab2555057a46317997d5da391584ffbef0db673",
+    url = "https://huggingface.co/Miwa-Keita/zenz-v3.2-small-gguf/resolve/ef3e66e3665fe6a19598e6578e9b88a994b647fd/ggml-model-Q5_K_M.gguf",
 )
 
 # Japanese Usage Dictionary (2025-01-25)

@@ -3088,8 +3088,8 @@ class FakeNeuralConverter : public NeuralConverterInterface {
       : value_(std::move(value)), last_preceding_text_(last_preceding_text) {}
 
   std::optional<std::string> Convert(
-      absl::string_view reading,
-      absl::string_view preceding_text) const override {
+      absl::string_view reading, absl::string_view preceding_text,
+      absl::string_view following_text) const override {
     if (last_preceding_text_ != nullptr) {
       *last_preceding_text_ = std::string(preceding_text);
     }
