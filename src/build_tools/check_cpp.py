@@ -7,7 +7,7 @@
   % uv run src/build_tools/check_cpp.py
 
 clang-format checks all of them. clang-tidy checks the code that compiles on
-Linux, where this runs, so it skips the code for Windows.
+Linux, where this runs, so it skips the code for Windows and macOS.
 """
 
 import argparse
@@ -20,7 +20,7 @@ import subprocess
 import sys
 
 _UPSTREAM = 'upstream/master'
-_NOT_ON_LINUX = ('src/win32/', 'src/gui/')
+_NOT_ON_LINUX = ('src/win32/', 'src/gui/', 'src/mac/')
 # The same as compiler_gcc_like in src/.bazelrc.
 _COMPILER_FLAGS = ('-xc++', '-std=c++20', '-funsigned-char')
 _EXTERNAL_INCLUDES = (

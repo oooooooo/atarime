@@ -518,8 +518,7 @@ bool Session::SendKey(commands::Command* command) {
   HandleIndirectImeOnOff(command);
 
   // Any key other than the next key of the shortcut cancels it.
-  shortcut_prefix_ =
-      std::exchange(next_shortcut_prefix_, commands::KeyEvent());
+  shortcut_prefix_ = std::exchange(next_shortcut_prefix_, commands::KeyEvent());
 
   bool result = false;
   switch (context_->state()) {
@@ -1459,9 +1458,8 @@ bool Session::MaybeSelectCandidate(commands::Command* command) {
     return std::string(1, static_cast<char>(normalized_keyevent.key_code()));
   };
   const std::string key = to_shortcut(command->input().key());
-  const std::string prefix = shortcut_prefix_.has_key_code()
-                                 ? to_shortcut(shortcut_prefix_)
-                                 : "";
+  const std::string prefix =
+      shortcut_prefix_.has_key_code() ? to_shortcut(shortcut_prefix_) : "";
   // If no candidate has the shortcut that continues the previous key, this key
   // begins another shortcut.
   for (const std::string& shortcut : {absl::StrCat(prefix, key), key}) {

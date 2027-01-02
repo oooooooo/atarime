@@ -40,7 +40,7 @@ CGEventRef CreateEventForCommandKey(CGKeyCode key_code, bool is_down);
 
 // Returns true if `event` was made by CreateEventForCommandKey(), not by a key
 // of a Japanese keyboard.
-bool IsEventForCommandKey(NSEvent *event);
+bool IsEventForCommandKey(NSEvent* event);
 
 // Sends the Eisu key when the left Command key is pressed alone, and the Kana
 // key when the right one is pressed alone. Japanese keyboards are ignored,

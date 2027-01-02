@@ -110,6 +110,14 @@ class CheckCppTest(unittest.TestCase):
     self.assertIn('+int Add(int a, int b)', result.stdout)
     self.assertNotIn('file not found', result.stdout)
 
+  def test_checks_only_format_of_macos_code(self):
+    self._Write('src/mac/b.h', '#import <Cocoa/Cocoa.h>\n' + _BAD_FORMAT)
+    self._Git('add', '.')
+    result = self._Check()
+    self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+    self.assertIn('+int Add(int a, int b)', result.stdout)
+    self.assertNotIn('file not found', result.stdout)
+
   def test_tells_that_headers_cannot_be_generated(self):
     self.bazel.write_text('#!/bin/sh\necho no network >&2\nexit 1\n')
     self._Append('\nint Zero() { return 0; }\n')
