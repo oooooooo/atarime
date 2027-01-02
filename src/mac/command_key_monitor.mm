@@ -31,6 +31,7 @@
 
 #import <Carbon/Carbon.h>
 #import <Cocoa/Cocoa.h>
+#import <IOKit/hidsystem/IOLLEvent.h>
 
 #include <optional>
 #include <utility>
@@ -99,7 +100,10 @@ CGEventRef HandleEvent(CGEventTapProxy proxy, CGEventType type, CGEventRef event
 void StartMonitoring() {
   g_event_tap = CGEventTapCreate(
       kCGSessionEventTap, kCGHeadInsertEventTap, kCGEventTapOptionDefault,
-      CGEventMaskBit(kCGEventKeyDown) | CGEventMaskBit(kCGEventFlagsChanged), HandleEvent, nullptr);
+      // NX_SYSDEFINED is for the media keys such as the brightness keys.
+      CGEventMaskBit(kCGEventKeyDown) | CGEventMaskBit(kCGEventFlagsChanged) |
+          CGEventMaskBit(NX_SYSDEFINED),
+      HandleEvent, nullptr);
   if (g_event_tap == nullptr) {
     LOG(ERROR) << "CGEventTapCreate failed";
     return;
@@ -110,9 +114,11 @@ void StartMonitoring() {
 
   // The mouse is not added to the event tap, because cmd-eikana reports that it breaks dragging.
   // https://github.com/iMasanari/cmd-eikana/blob/master/cmd-eikana/KeyEvent.swift
-  [NSEvent addGlobalMonitorForEventsMatchingMask:NSEventMaskLeftMouseDown |
-                                                 NSEventMaskRightMouseDown |
-                                                 NSEventMaskOtherMouseDown | NSEventMaskScrollWheel
+  constexpr NSEventMask kMouseEvents = NSEventMaskLeftMouseDown | NSEventMaskLeftMouseUp |
+                                       NSEventMaskRightMouseDown | NSEventMaskRightMouseUp |
+                                       NSEventMaskOtherMouseDown | NSEventMaskOtherMouseUp |
+                                       NSEventMaskScrollWheel;
+  [NSEvent addGlobalMonitorForEventsMatchingMask:kMouseEvents
                                          handler:^(NSEvent *event) {
                                            g_pressed_command_key.reset();
                                          }];
