@@ -982,8 +982,9 @@ TEST_F(AutoImeOffTest, UserCanTurnOnImeInMenuAfterTyping) {
 TEST_F(AutoImeOffTest, LeavingBeforeImeIsOffKeepsModeOfNextField) {
   [controller_ deactivateServer:mock_client_];
   ActivateFor(@"com.example.Registered", @[]);
-  MoveFocusTo(@"com.example.Other");
-  ExpectOn();
+  [controller_ deactivateServer:mock_client_];
+  WaitForMode();
+  EXPECT_EQ(mock_client_.selectedMode, kHiragana);
 }
 
 }  // namespace

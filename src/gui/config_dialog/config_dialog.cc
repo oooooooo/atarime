@@ -82,7 +82,7 @@
 namespace {
 // Applications are told apart by the name of the file on Windows, and by the
 // bundle identifier on macOS.
-std::vector<std::string> GetRunningAppIds() {
+std::vector<std::string> ListRunningApps() {
 #if defined(_WIN32)
   return mozc::gui::WinUtil::GetRunningAppNames();
 #elif defined(__APPLE__)
@@ -92,7 +92,7 @@ std::vector<std::string> GetRunningAppIds() {
 #endif  // _WIN32, __APPLE__
 }
 
-QString GetAppLabel(const std::string& id) {
+QString ToAppLabel(const std::string& id) {
 #ifdef __APPLE__
   return QString::fromStdString(mozc::gui::GetAppLabel(id));
 #else   // __APPLE__
@@ -855,16 +855,16 @@ void ConfigDialog::EditKeymap() {
 }
 
 void ConfigDialog::AddImeOffAppItem(const std::string& id) {
-  QListWidgetItem* item = new QListWidgetItem(GetAppLabel(id));
+  QListWidgetItem* item = new QListWidgetItem(ToAppLabel(id));
   item->setData(Qt::UserRole, QString::fromStdString(id));
   imeOffAppsList->addItem(item);
 }
 
 void ConfigDialog::AddImeOffApp() {
-  const std::vector<std::string> running_ids = GetRunningAppIds();
+  const std::vector<std::string> running_ids = ListRunningApps();
   QStringList running_apps;
   for (const std::string& id : running_ids) {
-    running_apps.append(GetAppLabel(id));
+    running_apps.append(ToAppLabel(id));
   }
   bool accepted = false;
   // Users do not know bundle identifiers, so nothing can be typed on macOS.
@@ -887,7 +887,7 @@ void ConfigDialog::AddImeOffApp() {
   }
   // Qt::MatchFixedString is case-insensitive, as the names are.
   const QList<QListWidgetItem*> same_apps =
-      imeOffAppsList->findItems(GetAppLabel(id), Qt::MatchFixedString);
+      imeOffAppsList->findItems(ToAppLabel(id), Qt::MatchFixedString);
   if (!same_apps.isEmpty()) {
     imeOffAppsList->setCurrentItem(same_apps.front());
     return;

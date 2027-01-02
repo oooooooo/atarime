@@ -40,7 +40,8 @@ TEST(MacAppUtilTest, RunningAppsHaveFinder) {
 }
 
 TEST(MacAppUtilTest, LabelHasNameOfInstalledApp) {
-  EXPECT_EQ(GetAppLabel("com.apple.Terminal"), "Terminal (com.apple.Terminal)");
+  // The name depends on the language of the user.
+  EXPECT_THAT(GetAppLabel("com.apple.Terminal"), ::testing::EndsWith(" (com.apple.Terminal)"));
 }
 
 TEST(MacAppUtilTest, LabelOfUnknownAppIsBundleId) {

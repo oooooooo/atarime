@@ -179,8 +179,9 @@ bool CanSurroundingText(absl::string_view bundle_id) {
   return bundle_id != "com.evernote.Evernote";
 }
 
-// True from when another input source, such as ABC, is selected until this IME gets a mode.
-bool gOtherSourceSelected = false;
+// True from when another input source, such as ABC, is selected until this IME gets a mode. This is
+// true at first, because macOS starts this process after the user has chosen this IME.
+bool gOtherSourceSelected = true;
 
 bool IsThisImeSelected() {
   TISInputSourceRef source = TISCopyCurrentKeyboardInputSource();
