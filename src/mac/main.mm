@@ -32,6 +32,7 @@
 #import <Foundation/Foundation.h>
 #import <InputMethodKit/InputMethodKit.h>
 
+#import "mac/command_key_monitor.h"
 #import "mac/mozc_imk_input_controller.h"
 #import "mac/renderer_receiver.h"
 
@@ -129,6 +130,7 @@ int main(int argc, char *argv[]) {
         mozc::client::ClientFactory::NewClient();
     client->PingServer();
   }
+  mozc::mac::StartCommandKeyMonitor();
   NSApplicationMain(argc, (const char **)argv);
   return 0;
 }

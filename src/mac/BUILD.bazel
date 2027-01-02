@@ -142,6 +142,7 @@ mozc_objc_library(
     ],
     tags = ["manual"],
     deps = [
+        ":command_key_monitor",
         ":mozc_imk_input_controller",
         ":renderer_receiver",
         "//base:const",
@@ -152,6 +153,18 @@ mozc_objc_library(
         "@com_google_absl//absl/flags:flag",
         "@com_google_absl//absl/log",
     ],
+)
+
+mozc_objc_library(
+    name = "command_key_monitor",
+    srcs = ["command_key_monitor.mm"],
+    hdrs = ["command_key_monitor.h"],
+    sdk_frameworks = [
+        "Carbon",
+        "Cocoa",
+    ],
+    tags = ["manual"],
+    deps = ["@com_google_absl//absl/log"],
 )
 
 mozc_objc_library(

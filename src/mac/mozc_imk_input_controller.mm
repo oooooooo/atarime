@@ -42,7 +42,6 @@
 #include <map>
 #include <memory>
 #include <new>
-#include <optional>
 #include <set>
 #include <string>
 #include <utility>
@@ -85,20 +84,6 @@ RendererReceiver *gRendererReceiver = nil;
 // TODO(horo): This value should be get from system configuration.
 //  DoubleClickInterval can be get from NSEvent (MacOSX ver >= 10.6)
 constexpr NSTimeInterval kDoubleTapInterval = 0.5;
-
-// Counts the presses and the scrolls in all applications. The input method does not receive every
-// shortcut such as Command+C, because the application may handle it first.
-uint32_t CountKeyAndMouseEvents() {
-  uint32_t count = 0;
-  for (const CGEventType type : {kCGEventKeyDown, kCGEventLeftMouseDown, kCGEventRightMouseDown,
-                                 kCGEventOtherMouseDown, kCGEventScrollWheel}) {
-    count += CGEventSourceCounterForEventType(kCGEventSourceStateCombinedSessionState, type);
-  }
-  return count;
-}
-
-// Japanese keyboards have the Eisu and Kana keys for the same purpose.
-bool IsJapaneseKeyboard() { return KBGetLayoutType(LMGetKbdType()) == kKeyboardJIS; }
 
 constexpr int kMaxSurroundingLength = 20;
 // In some apllications when the client's text length is large, getting the
@@ -851,35 +836,6 @@ bool CanSurroundingText(absl::string_view bundle_id) {
   return true;
 }
 
-// Turns the IME off with the left Command key and on with the right one, if no other key is used
-// with it.
-- (void)handleCommandKey:(NSEvent *)event client:(id)sender {
-  const std::optional<uint16_t> pressedKey = std::exchange(pressedCommandKey_, std::nullopt);
-  const uint16_t keyCode = [event keyCode];
-  if ([event type] != NSEventTypeFlagsChanged ||
-      (keyCode != kVK_Command && keyCode != kVK_RightCommand)) {
-    return;
-  }
-
-  const NSUInteger modifiers = [event modifierFlags] &
-                               NSEventModifierFlagDeviceIndependentFlagsMask &
-                               ~NSEventModifierFlagCapsLock;
-  if (modifiers == NSEventModifierFlagCommand) {
-    if (!IsJapaneseKeyboard()) {
-      pressedCommandKey_ = keyCode;
-      eventCountAtCommandKey_ = CountKeyAndMouseEvents();
-    }
-    return;
-  }
-
-  if (modifiers == 0 && pressedKey == keyCode &&
-      eventCountAtCommandKey_ == CountKeyAndMouseEvents()) {
-    [self switchMode:(keyCode == kVK_Command ? mozc::commands::DIRECT : mozc::commands::HIRAGANA)
-              client:sender];
-    [self switchDisplayMode];
-  }
-}
-
 - (BOOL)handleEvent:(NSEvent *)event client:(id)sender {
   if (event == nullptr || [event isEqual:[NSNull null]]) {
     return NO;
@@ -893,8 +849,6 @@ bool CanSurroundingText(absl::string_view bundle_id) {
   if ([event type] != NSEventTypeKeyDown && [event type] != NSEventTypeFlagsChanged) {
     return NO;
   }
-
-  [self handleCommandKey:event client:sender];
 
   // Handle KANA key and EISU key.  We explicitly handles this here
   // for mode switch because some text area such like iPhoto person
