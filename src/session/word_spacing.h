@@ -38,10 +38,10 @@
 namespace mozc {
 namespace session {
 
-// Returns `text` with a space between Japanese and each word in Latin letters,
-// like "これは DB です" for "これはDBです". `preceding_text` is the text before
-// `text`. Single letters are left, because they are often parts of Japanese
-// words, like "Tシャツ".
+// Returns `text` with a space between Japanese and each word in Latin letters
+// or half-width number, like "これは DB です" for "これはDBです" and "1 回目"
+// for "1回目". `preceding_text` is the text before `text`. Single letters are
+// left, because they are often parts of Japanese words, like "Tシャツ".
 std::string AddSpacesBetweenLanguages(absl::string_view preceding_text,
                                       absl::string_view text);
 

@@ -60,7 +60,10 @@ bool IsLatinWord(absl::string_view text) {
   return false;
 }
 
-bool StartsWithLatinWord(absl::string_view text) {
+bool StartsWithLatinWordOrNumber(absl::string_view text) {
+  if (!text.empty() && absl::ascii_isdigit(text.front())) {
+    return true;
+  }
   size_t size = 0;
   while (size < text.size() && IsWordChar(text[size])) {
     ++size;
@@ -68,7 +71,10 @@ bool StartsWithLatinWord(absl::string_view text) {
   return IsLatinWord(text.substr(0, size));
 }
 
-bool EndsWithLatinWord(absl::string_view text) {
+bool EndsWithLatinWordOrNumber(absl::string_view text) {
+  if (!text.empty() && absl::ascii_isdigit(text.back())) {
+    return true;
+  }
   size_t begin = text.size();
   while (begin > 0 && IsWordChar(text[begin - 1])) {
     --begin;
@@ -104,8 +110,8 @@ std::string AddSpacesBetweenLanguages(absl::string_view preceding_text,
     const absl::string_view before =
         absl::string_view(whole_text).substr(0, begin);
     const absl::string_view rest = absl::string_view(whole_text).substr(begin);
-    if ((EndsWithJapanese(before) && StartsWithLatinWord(rest)) ||
-        (EndsWithLatinWord(before) && StartsWithJapanese(rest))) {
+    if ((EndsWithJapanese(before) && StartsWithLatinWordOrNumber(rest)) ||
+        (EndsWithLatinWordOrNumber(before) && StartsWithJapanese(rest))) {
       result += ' ';
     }
     const size_t size = strings::OneCharLen(rest.front());

@@ -378,8 +378,8 @@
     </message>
     <message>
         <location filename="config_dialog.ui"/>
-        <source>Insert a halfwidth space between English and Japanese</source>
-        <translation>英語と日本語の間に半角空白を 1 つ入れる</translation>
+        <source>Insert a halfwidth space between Japanese and English or numbers</source>
+        <translation>英数字と日本語の間に半角空白を 1 つ入れる</translation>
     </message>
     <message>
         <location filename="config_dialog.ui"/>

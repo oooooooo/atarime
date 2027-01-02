@@ -47,10 +47,20 @@ TEST(WordSpacingTest, AddsSpacesAroundLatinWords) {
             "これは I/O と don't です");
 }
 
+TEST(WordSpacingTest, AddsSpacesAroundNumbers) {
+  EXPECT_EQ(AddSpacesBetweenLanguages("", "1回目"), "1 回目");
+  EXPECT_EQ(AddSpacesBetweenLanguages("", "次の4つと第3回"),
+            "次の 4 つと第 3 回");
+  EXPECT_EQ(AddSpacesBetweenLanguages("", "2027年1月は1,000円の3.5倍"),
+            "2027 年 1 月は 1,000 円の 3.5 倍");
+  EXPECT_EQ(AddSpacesBetweenLanguages("これは1", "回目"), " 回目");
+}
+
 TEST(WordSpacingTest, DoesNotAddUnneededSpaces) {
   for (const char* text :
-       {"これは DB です", "「DB」、DB。", "Tシャツ", "2027年1月", "GitHub・DB",
-        "Hello, World", "日本語", "DB　です"}) {
+       {"これは DB です", "「DB」、DB。", "Tシャツ", "1 回目", "「1」、2。",
+        "1 日/2 日", "資料/1/画像", "１回目", "GitHub・DB", "Hello, World",
+        "日本語", "DB　です"}) {
     EXPECT_EQ(AddSpacesBetweenLanguages("", text), text);
   }
 }

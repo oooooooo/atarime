@@ -377,7 +377,7 @@
     </message>
     <message>
         <location filename="config_dialog.ui"/>
-        <source>Insert a halfwidth space between English and Japanese</source>
+        <source>Insert a halfwidth space between Japanese and English or numbers</source>
         <translation></translation>
     </message>
     <message>

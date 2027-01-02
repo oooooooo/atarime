@@ -1034,7 +1034,7 @@
             <item row="5" column="0" colspan="7">
              <widget class="QCheckBox" name="addSpaceBetweenLanguagesCheckBox">
               <property name="text">
-               <string>Insert a halfwidth space between English and Japanese</string>
+               <string>Insert a halfwidth space between Japanese and English or numbers</string>
               </property>
              </widget>
             </item>

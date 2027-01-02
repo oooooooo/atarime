@@ -374,7 +374,8 @@ message Config {
   }
   optional ImeOffApps ime_off_apps = 1000;
 
-  // Adds a half-width space between Japanese and words in Latin letters.
+  // Adds a half-width space between Japanese and words in Latin letters or
+  // numbers.
   optional bool add_space_between_languages = 1001 [default = true];
 
   //////////////////////////////////////////////////////////////
