@@ -19,6 +19,10 @@
 
 ## 実装の参照
 
+- 機能の追加とバグの修正では、設計の前に Mozkey と Centaur IME の実装と issue を確認する（2027-01-02 決定）
+  - 理由：どちらも Mozc を改造し、Windows と macOS の両方に配布している。
+    同じ所で起きたバグと直し方が分かり、Atarime のバグを減らせるため
+  - 確かめた内容（ファイル、issue の番号、無ければ「無い」）を、設計の説明に書く
 - [kana-kanji-conversion · GitHub Topics](https://github.com/topics/kana-kanji-conversion)
 - Mozc 本体を改造した IME（ソースコード公開）
   - [koyasi777/mozkey](https://github.com/koyasi777/mozkey)
