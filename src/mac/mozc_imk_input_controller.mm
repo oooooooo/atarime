@@ -197,7 +197,8 @@ NSString *CurrentModeId() {
   return mode_id;
 }
 
-// True after the user has left this IME for another input source, such as ABC.
+// True from when another input source, such as ABC, is selected until this IME gets a mode. It is
+// not reset when this IME is selected, because macOS notifies that before it sets the mode.
 bool g_other_source_selected = false;
 
 bool IsThisImeSelected() {
@@ -237,9 +238,12 @@ void StartObservingInputSource() {
                     object:nil
                      queue:[NSOperationQueue mainQueue]
                 usingBlock:^(NSNotification *notification) {
-                  g_other_source_selected = !IsThisImeSelected();
-                  os_log(ProbeLog(), "source changed other=%{public}d system=%{public}@",
-                         g_other_source_selected, CurrentModeId());
+                  const bool selected = IsThisImeSelected();
+                  if (!selected) {
+                    g_other_source_selected = true;
+                  }
+                  os_log(ProbeLog(), "source changed other=%{public}d system=%{public}@", !selected,
+                         CurrentModeId());
                 }];
   });
 }
