@@ -6,8 +6,9 @@
 
 Atarime は、日本語と英語の間に Space を入れる人向けの IME です。
 
-`kyouha` Space `github` Space `ni` Space `push` Space `suru` Space
-→ 今日は GitHub に push する
+```text
+kyouhagithubnipushsuru # →今日は GitHub に push する
+```
 
 ## 特徴
 
