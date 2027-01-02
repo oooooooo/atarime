@@ -10,6 +10,11 @@ on:
     paths-ignore:
       - '**.md'
   workflow_call:
+    secrets:
+      MACOS_SIGNING_CERT:
+        required: true
+      MACOS_SIGNING_CERT_PASSWORD:
+        required: true
   workflow_dispatch:
 
 permissions:
@@ -90,10 +95,16 @@ jobs:
           key: bazel-disk-macos-26-build_arm64-${{ github.sha }}
           restore-keys: bazel-disk-macos-26-build_arm64-
 
+      - name: Import the signing certificate
+        env:
+          MACOS_SIGNING_CERT: ${{ secrets.MACOS_SIGNING_CERT }}
+          MACOS_SIGNING_CERT_PASSWORD: ${{ secrets.MACOS_SIGNING_CERT_PASSWORD }}
+        run: src/mac/import_signing_certificate.sh "$SIGNING_CERT_SHA1"
+
       - name: bazel build
         working-directory: ./src
         run: |
-          bazelisk build package --macos_cpus=arm64 --config release_build \
+          bazelisk build package --macos_cpus=arm64 --config release_build --define CODESIGN=release \
             --disk_cache="${RUNNER_TEMP}/bazel_disk_cache" \
             --repository_cache="${RUNNER_TEMP}/bazel_repo_cache" \
             --modify_execution_info=CppLink=+no-cache
@@ -126,6 +137,9 @@ jobs:
           name: Atarime_arm64.pkg
           path: src/bazel-bin/mac/Atarime.pkg
           if-no-files-found: warn
+
+      - name: Check the signature
+        run: src/mac/check_signature.sh src/bazel-bin/mac/Atarime.pkg "$SIGNING_CERT_SHA1"
 
   test:
     # https://github.com/actions/runner-images/blob/main/images/macos/macos-26-arm64-Readme.md
