@@ -149,7 +149,8 @@ def run_wix4(args) -> None:
         f'Software\\Google\\Update\\ClientState\\{{{omaha_guid}}}'
     )
   elif branding == 'Mozc':
-    upgrade_code = 'DD94B570-B5E2-4100-9D42-61930C611D8A'
+    # Not the code of Mozc, because Windows Installer would remove Mozc.
+    upgrade_code = 'C64965C0-4D7B-4A87-AF75-B555301098AA'
 
   omaha_channel_type = 'dev' if version.IsDevChannel() else 'stable'
   vs_configuration_name = 'Debug' if args.debug_build else 'Release'

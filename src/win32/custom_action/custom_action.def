@@ -10,6 +10,10 @@ EXPORTS
     HideCancelButton
     ShowNote
     SaveCustomActionData
+    FindOldAtarime
+    UnregisterOldTip
+    ImportOldProfile
+    ReplaceOldTip
     RenameFilesInUse
     RenameFilesInUseRollback
     RestoreServiceState

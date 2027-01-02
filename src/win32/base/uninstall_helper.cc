@@ -33,9 +33,11 @@
 #include <msctf.h>
 #include <windows.h>
 
+#include <algorithm>
 #include <cstddef>
 #include <memory>
 #include <string>
+#include <vector>
 
 #include "base/win32/wide_char.h"
 #include "win32/base/input_dll.h"
@@ -80,6 +82,12 @@ std::wstring LANGIDToString(LANGID langid) {
     return L"";
   }
   return buffer;
+}
+
+std::wstring GetTipDescription(LANGID langid, const GUID& text_service,
+                               const GUID& profile) {
+  return StrCatW(L"0x", LANGIDToString(langid), L":",
+                 GUIDToString(text_service), GUIDToString(profile));
 }
 
 }  // namespace
@@ -144,6 +152,34 @@ bool UninstallHelper::RestoreUserIMEEnvironmentMain() {
                                 ILOT_UNINSTALL);
   }
   return true;
+}
+
+bool UninstallHelper::IsDefaultTip(const GUID& text_service,
+                                   const GUID& profile) {
+  const UINT count =
+      ::EnumEnabledLayoutOrTip(nullptr, nullptr, nullptr, nullptr, 0);
+  std::vector<LAYOUTORTIPPROFILE> tips(count);
+  tips.resize(
+      ::EnumEnabledLayoutOrTip(nullptr, nullptr, nullptr, tips.data(), count));
+  return std::any_of(tips.begin(), tips.end(),
+                     [&](const LAYOUTORTIPPROFILE& tip) {
+                       return ::IsEqualCLSID(tip.clsid, text_service) &&
+                              ::IsEqualGUID(tip.guidProfile, profile) &&
+                              (tip.dwFlags & LOT_DEFAULT) == LOT_DEFAULT;
+                     });
+}
+
+void UninstallHelper::ReplaceOldTip(const GUID& text_service,
+                                    const GUID& profile, bool make_default) {
+  const LANGID langid = TsfProfile::GetLangId();
+  if (make_default) {
+    const std::wstring tip = GetTipDescription(
+        langid, TsfProfile::GetTextServiceGuid(), TsfProfile::GetProfileGuid());
+    ::SetDefaultLayoutOrTip(tip.c_str(), 0);
+  }
+  const std::wstring old_tip = GetTipDescription(langid, text_service, profile);
+  ::InstallLayoutOrTipUserReg(nullptr, nullptr, nullptr, old_tip.c_str(),
+                              ILOT_UNINSTALL);
 }
 
 }  // namespace win32

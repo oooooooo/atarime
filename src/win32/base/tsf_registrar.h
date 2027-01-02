@@ -57,7 +57,8 @@ class TsfRegistrar {
 
   // Unregisters the DLL from registry.
   // |bitness| specifies which registry view to unregister from.
-  static void UnregisterCOMServer(COMServerBitness bitness);
+  static void UnregisterCOMServer(const GUID& text_service,
+                                  COMServerBitness bitness);
 
   // Registers this COM server to the profile store for input processors.
   // The caller is responsible for initializing COM before call this function.
@@ -65,7 +66,7 @@ class TsfRegistrar {
 
   // Unregisters this COM server from the text service framework.
   // The caller is responsible for initializing COM before call this function.
-  static void UnregisterProfiles();
+  static void UnregisterProfiles(const GUID& text_service);
 
   // Retrieves the category manager for text input processors, and
   // registers this module as a keyboard and a display attribute provider.
@@ -75,7 +76,7 @@ class TsfRegistrar {
   // Retrieves the category manager for text input processors, and unregisters
   // this keyboard module.
   // The caller is responsible for initializing COM before call this function.
-  static void UnregisterCategories();
+  static void UnregisterCategories(const GUID& text_service);
 };
 }  // namespace win32
 }  // namespace mozc

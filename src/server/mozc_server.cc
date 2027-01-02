@@ -47,6 +47,9 @@
 
 #ifdef _WIN32
 #include <windows.h>
+
+#include "config/config_handler.h"
+#include "win32/base/old_atarime.h"
 #endif  // _WIN32
 
 ABSL_DECLARE_FLAG(bool, restricted);  // in SessionHandler
@@ -99,6 +102,13 @@ int MozcServer::Run() {
     LOG(INFO) << "Mozc Server is already running";
     return -1;
   }
+
+#ifdef _WIN32
+  // The installer copies only the files of the user who runs it.
+  if (win32::ImportOldProfileIfRequested()) {
+    config::ConfigHandler::FixupFilePermissionForWindows();
+  }
+#endif  // _WIN32
 
   {
     std::unique_ptr<mozc::SessionServer> session_server =

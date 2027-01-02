@@ -223,6 +223,38 @@ mozc_cc_test(
 )
 
 mozc_cc_library(
+    name = "old_atarime",
+    srcs = ["old_atarime.cc"],
+    hdrs = ["old_atarime.h"],
+    tags = MOZC_TAGS.WIN_ONLY,
+    target_compatible_with = ["@platforms//os:windows"],
+    visibility = [
+        "//server:__pkg__",
+        "//win32/custom_action:__pkg__",
+    ],
+    deps = [
+        "//base:const",
+        "//base:system_util",
+        "//base/win32:wide_char",
+        "@com_google_absl//absl/log",
+    ],
+)
+
+mozc_cc_test(
+    name = "old_atarime_test",
+    size = "small",
+    srcs = ["old_atarime_test.cc"],
+    tags = MOZC_TAGS.WIN_ONLY,
+    target_compatible_with = ["@platforms//os:windows"],
+    deps = [
+        ":old_atarime",
+        "//base/win32:wide_char",
+        "//testing:gunit_main",
+        "//testing:mozctest",
+    ],
+)
+
+mozc_cc_library(
     name = "ime_off_policy",
     srcs = ["ime_off_policy.cc"],
     hdrs = ["ime_off_policy.h"],

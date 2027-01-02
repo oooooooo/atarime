@@ -37,10 +37,9 @@ inline constexpr char kDisplayNameInEnglish[] = "Google Japanese Input";
 #define kProductPrefix "GoogleJapaneseInput"
 inline constexpr char kVersionRewriterVersionPrefix[] = "GoogleJapaneseInput-";
 #else  // GOOGLE_JAPANESE_INPUT_BUILD
-inline constexpr char kProductNameInEnglish[] = "Mozc";
-// The name shown to the user. kProductNameInEnglish is not changed to this
-// because it also names the folders of the program and the user profile on
-// Windows.
+// Also names the folders of the program and the user profile on Windows.
+inline constexpr char kProductNameInEnglish[] = "Atarime";
+// The name shown to the user.
 inline constexpr char kDisplayNameInEnglish[] = "Atarime";
 // Used only on Apple platforms, where the names of the files must differ from
 // Mozc.
@@ -105,10 +104,10 @@ inline constexpr wchar_t kMozcRegKey[] =
 inline constexpr wchar_t kElevatedProcessDisabledKey[] =
     L"Software\\Policies\\Google\\Google Japanese Input\\Preferences";
 #else   // !GOOGLE_JAPANESE_INPUT_BUILD
-inline constexpr char kCompanyNameInEnglish[] = "Mozc Project";
+inline constexpr char kCompanyNameInEnglish[] = "oooooooo";
 // Use Local prefix so that modules running under AppContainer can access.
-inline constexpr char kEventPathPrefix[] = "Local\\Mozc.event.";
-inline constexpr char kMutexPathPrefix[] = "Local\\Mozc.mutex.";
+inline constexpr char kEventPathPrefix[] = "Local\\Atarime.event.";
+inline constexpr char kMutexPathPrefix[] = "Local\\Atarime.mutex.";
 inline constexpr char kMozcServerName[] = "mozc_server.exe";
 inline constexpr char kIMEFile[] = "mozc_ja.ime";
 inline constexpr char kMozcTIP32[] = "mozc_tip32.dll";
@@ -118,22 +117,25 @@ inline constexpr char kMozcBroker[] = "mozc_broker.exe";
 inline constexpr char kMozcTool[] = "mozc_tool.exe";
 inline constexpr char kMozcRenderer[] = "mozc_renderer.exe";
 inline constexpr char kMozcCacheServiceExeName[] = "mozc_cache_service.exe";
-inline constexpr wchar_t kMozcCacheServiceName[] = L"MozcCacheService";
+inline constexpr wchar_t kMozcCacheServiceName[] = L"AtarimeCacheService";
 inline constexpr wchar_t kMessageReceiverMessageName[] =
-    L"mozc.renderer.message";
-inline constexpr wchar_t kMessageReceiverClassName[] = L"mozc.renderer.window";
-inline constexpr wchar_t kCandidateWindowClassName[] = L"MozcCandidateWindow";
+    L"atarime.renderer.message";
+inline constexpr wchar_t kMessageReceiverClassName[] =
+    L"atarime.renderer.window";
+inline constexpr wchar_t kCandidateWindowClassName[] =
+    L"AtarimeCandidateWindow";
 inline constexpr wchar_t kCompositionWindowClassName[] =
-    L"MozcCompositionWindow";
-inline constexpr wchar_t kIndicatorWindowClassName[] = L"MozcIndicatorWindow";
-inline constexpr wchar_t kInfolistWindowClassName[] = L"MozcInfolistWindow";
-inline constexpr wchar_t kIMEUIWndClassName[] = L"MozcUIWindow";
-inline constexpr char kIPCPrefix[] = "\\\\.\\pipe\\mozc.";
-inline constexpr wchar_t kCandidateUIDescription[] = L"MozcCandidateUI";
+    L"AtarimeCompositionWindow";
+inline constexpr wchar_t kIndicatorWindowClassName[] =
+    L"AtarimeIndicatorWindow";
+inline constexpr wchar_t kInfolistWindowClassName[] = L"AtarimeInfolistWindow";
+inline constexpr wchar_t kIMEUIWndClassName[] = L"AtarimeUIWnd";
+inline constexpr char kIPCPrefix[] = "\\\\.\\pipe\\atarime.";
+inline constexpr wchar_t kCandidateUIDescription[] = L"AtarimeCandidateUI";
 inline constexpr wchar_t kConfigurationDisplayname[] = L"Atarime Configuration";
-inline constexpr wchar_t kMozcRegKey[] = L"Software\\Mozc Project\\Mozc";
+inline constexpr wchar_t kMozcRegKey[] = L"Software\\Atarime";
 inline constexpr wchar_t kElevatedProcessDisabledKey[] =
-    L"Software\\Policies\\Mozc Project\\Mozc\\Preferences";
+    L"Software\\Policies\\Atarime\\Preferences";
 #endif  // GOOGLE_JAPANESE_INPUT_BUILD
 #elif defined(__APPLE__)
 inline constexpr char kMozcServerName[] = kProductPrefix "Converter.app";

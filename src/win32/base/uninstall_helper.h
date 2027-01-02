@@ -30,6 +30,8 @@
 #ifndef MOZC_WIN32_BASE_UNINSTALL_HELPER_H_
 #define MOZC_WIN32_BASE_UNINSTALL_HELPER_H_
 
+#include <guiddef.h>
+
 namespace mozc {
 namespace win32 {
 
@@ -50,6 +52,14 @@ class UninstallHelper {
   // Please beware that this method touches HKCU hive especially when you
   // call this method from a custom action.
   static bool RestoreUserIMEEnvironmentMain();
+
+  // Returns true if the IME is the default of the current user.
+  static bool IsDefaultTip(const GUID& text_service, const GUID& profile);
+
+  // Removes the old IME from the list of the current user, and makes this IME
+  // the default if |make_default| is true.
+  static void ReplaceOldTip(const GUID& text_service, const GUID& profile,
+                            bool make_default);
 };
 
 }  // namespace win32

@@ -67,6 +67,7 @@ mozc_win32_cc_prod_binary(
         "//renderer:renderer_client",
         "//win32/base:files_in_use",
         "//win32/base:input_dll",
+        "//win32/base:old_atarime",
         "//win32/base:omaha_util",
         "//win32/base:tip_core",
         "//win32/base:tsf_profile",

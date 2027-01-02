@@ -175,12 +175,12 @@ HRESULT TsfRegistrar::RegisterCOMServer(const wchar_t* path, DWORD length,
 // Unregisters this module from Windows.
 // This function just deletes the all registry keys under
 // "HKCR\CLSID\{xxxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxx}".
-void TsfRegistrar::UnregisterCOMServer(COMServerBitness bitness) {
+void TsfRegistrar::UnregisterCOMServer(const GUID& text_service,
+                                       COMServerBitness bitness) {
   // Create the registry key for this COM server.
   // Only Administrators can create keys under HKEY_CLASSES_ROOT.
   wchar_t ime_key[64] = {};
-  if (!::StringFromGUID2(TsfProfile::GetTextServiceGuid(), &ime_key[0],
-                         std::size(ime_key))) {
+  if (!::StringFromGUID2(text_service, &ime_key[0], std::size(ime_key))) {
     return;
   }
 
@@ -273,7 +273,7 @@ HRESULT TsfRegistrar::RegisterProfiles(std::wstring_view resource_dll_path) {
 }
 
 // Unregister this COM server from the text-service framework.
-void TsfRegistrar::UnregisterProfiles() {
+void TsfRegistrar::UnregisterProfiles(const GUID& text_service) {
   // If you might want to create the manager object w/o calling the pair of
   // CoInitialize/CoUninitialize, there is a helper function to retrieve the
   // object.
@@ -281,7 +281,7 @@ void TsfRegistrar::UnregisterProfiles() {
   auto profiles = ComCreateInstance<ITfInputProcessorProfiles>(
       CLSID_TF_InputProcessorProfiles);
   if (profiles) {
-    (void)profiles->Unregister(TsfProfile::GetTextServiceGuid());
+    (void)profiles->Unregister(text_service);
   }
 }
 
@@ -310,7 +310,7 @@ HRESULT TsfRegistrar::RegisterCategories() {
 
 // Retrieves the category manager for text input processors, and
 // unregisters this keyboard module.
-void TsfRegistrar::UnregisterCategories() {
+void TsfRegistrar::UnregisterCategories(const GUID& text_service) {
   // If you might want to create the manager object w/o calling the pair of
   // CoInitialize/CoUninitialize, there is a helper function to retrieve the
   // object.
@@ -318,9 +318,7 @@ void TsfRegistrar::UnregisterCategories() {
   auto category_mgr = ComCreateInstance<ITfCategoryMgr>(CLSID_TF_CategoryMgr);
   if (category_mgr) {
     for (const auto& category : kCategories) {
-      category_mgr->UnregisterCategory(TsfProfile::GetTextServiceGuid(),
-                                       category,
-                                       TsfProfile::GetTextServiceGuid());
+      category_mgr->UnregisterCategory(text_service, category, text_service);
     }
   }
 }

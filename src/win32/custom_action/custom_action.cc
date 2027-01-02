@@ -40,6 +40,7 @@
 #include <cstddef>
 #include <memory>
 #include <string>
+#include <string_view>
 #include <vector>
 
 #include "absl/log/log.h"
@@ -60,6 +61,7 @@
 #include "renderer/renderer_client.h"
 #include "win32/base/files_in_use.h"
 #include "win32/base/input_dll.h"
+#include "win32/base/old_atarime.h"
 #include "win32/base/omaha_util.h"
 #include "win32/base/tip_core.h"
 #include "win32/base/tsf_profile.h"
@@ -176,6 +178,17 @@ bool WriteOmahaError(const wchar_t (&function)[num_elements], int line) {
   const std::wstring& message =
       FormatMessageByResourceId(IDS_FORMAT_FUNCTION_AND_LINE, function, line);
   return OmahaUtil::WriteOmahaError(message, GetVersionHeader());
+}
+
+void UnregisterTextService(const GUID& text_service) {
+  mozc::ScopedCOMInitializer com_initializer;
+
+  mozc::win32::TsfRegistrar::UnregisterCategories(text_service);
+  mozc::win32::TsfRegistrar::UnregisterProfiles(text_service);
+  mozc::win32::TsfRegistrar::UnregisterCOMServer(
+      text_service, mozc::win32::COMServerBitness::k64bit);
+  mozc::win32::TsfRegistrar::UnregisterCOMServer(
+      text_service, mozc::win32::COMServerBitness::k32bit);
 }
 
 // Compose an error message based on the function name and line number.
@@ -299,9 +312,11 @@ UINT __stdcall ShowNote(MSIHANDLE msi_handle) {
   DEBUG_BREAK_FOR_DEBUGGER();
   std::wstring note = FormatMessageByResourceId(IDS_NOTE_ALLOW_CHANGES);
   // Applications switch to the new DLL by themselves if the installed version
-  // has a TIP core.
-  if (!GetProperty(msi_handle, L"UPGRADING").empty() &&
-      mozc::win32::GetInstalledTipCoreId().empty()) {
+  // has a TIP core. They do not switch from the IME of the old Atarime, because
+  // the new one is another IME for Windows.
+  if (!GetProperty(msi_handle, L"OLDATARIME").empty() ||
+      (!GetProperty(msi_handle, L"UPGRADING").empty() &&
+       mozc::win32::GetInstalledTipCoreId().empty())) {
     note += FormatMessageByResourceId(IDS_NOTE_RESTART_APPS);
   }
   PMSIHANDLE record = MsiCreateRecord(0);
@@ -575,15 +590,7 @@ UINT __stdcall RegisterTIPRollback(MSIHANDLE msi_handle) {
 // [Return='ignore']
 UINT __stdcall UnregisterTIP(MSIHANDLE msi_handle) {
   DEBUG_BREAK_FOR_DEBUGGER();
-  mozc::ScopedCOMInitializer com_initializer;
-
-  mozc::win32::TsfRegistrar::UnregisterCategories();
-  mozc::win32::TsfRegistrar::UnregisterProfiles();
-  mozc::win32::TsfRegistrar::UnregisterCOMServer(
-      mozc::win32::COMServerBitness::k64bit);
-  mozc::win32::TsfRegistrar::UnregisterCOMServer(
-      mozc::win32::COMServerBitness::k32bit);
-
+  UnregisterTextService(mozc::win32::TsfProfile::GetTextServiceGuid());
   return ERROR_SUCCESS;
 }
 
@@ -591,4 +598,70 @@ UINT __stdcall UnregisterTIP(MSIHANDLE msi_handle) {
 UINT __stdcall UnregisterTIPRollback(MSIHANDLE msi_handle) {
   DEBUG_BREAK_FOR_DEBUGGER();
   return RegisterTIP(msi_handle);
+}
+
+// Lists the installed versions that had the upgrade code of Mozc in OLDATARIME,
+// so that RemoveExistingProducts removes them but not Mozc.
+UINT __stdcall FindOldAtarime(MSIHANDLE msi_handle) {
+  DEBUG_BREAK_FOR_DEBUGGER();
+  std::wstring products;
+  wchar_t product[39] = {};  // A GUID with braces and the null terminator.
+  for (DWORD i = 0; ::MsiEnumRelatedProducts(mozc::win32::kOldUpgradeCode, 0, i,
+                                             product) == ERROR_SUCCESS;
+       ++i) {
+    wchar_t name[64] = {};
+    DWORD size = std::size(name);
+    if (::MsiGetProductInfo(product, INSTALLPROPERTY_INSTALLEDPRODUCTNAME, name,
+                            &size) == ERROR_SUCCESS &&
+        std::wstring_view(name) == L"Atarime") {
+      if (!products.empty()) {
+        products += L";";
+      }
+      products += product;
+    }
+  }
+  if (products.empty()) {
+    return ERROR_SUCCESS;
+  }
+  // The old IME is no longer in the list of the user when ReplaceOldTip runs.
+  const bool is_default = mozc::win32::UninstallHelper::IsDefaultTip(
+      mozc::win32::kOldTextService, mozc::win32::kOldProfile);
+  if (!SetProperty(msi_handle, L"OLDATARIME", products) ||
+      !SetProperty(msi_handle, L"ReplaceOldTip",
+                   is_default ? L"default" : L"")) {
+    return ERROR_INSTALL_FAILURE;
+  }
+  return ERROR_SUCCESS;
+}
+
+// [Return='ignore', Execute='commit']
+UINT __stdcall UnregisterOldTip(MSIHANDLE msi_handle) {
+  DEBUG_BREAK_FOR_DEBUGGER();
+  UnregisterTextService(mozc::win32::kOldTextService);
+  return mozc::win32::RequestImportOfOldProfile() ? ERROR_SUCCESS
+                                                  : ERROR_INSTALL_FAILURE;
+}
+
+// [Return='ignore', Execute='commit']
+UINT __stdcall ImportOldProfile(MSIHANDLE msi_handle) {
+  DEBUG_BREAK_FOR_DEBUGGER();
+  bool is_service = false;
+  if (::mozc::WinUtil::IsServiceAccount(&is_service) && is_service) {
+    return ERROR_SUCCESS;
+  }
+  mozc::win32::ImportOldProfileIfRequested();
+  return ERROR_SUCCESS;
+}
+
+// [Return='ignore', Execute='commit']
+UINT __stdcall ReplaceOldTip(MSIHANDLE msi_handle) {
+  DEBUG_BREAK_FOR_DEBUGGER();
+  bool is_service = false;
+  if (::mozc::WinUtil::IsServiceAccount(&is_service) && is_service) {
+    return ERROR_SUCCESS;
+  }
+  mozc::win32::UninstallHelper::ReplaceOldTip(
+      mozc::win32::kOldTextService, mozc::win32::kOldProfile,
+      GetProperty(msi_handle, L"CustomActionData") == L"default");
+  return ERROR_SUCCESS;
 }
