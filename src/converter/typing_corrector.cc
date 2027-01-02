@@ -243,8 +243,14 @@ std::map<std::string, int> GetCorrectedReadings(absl::string_view romaji,
   for (size_t i = 0; i <= romaji.size(); ++i) {
     const absl::string_view head = romaji.substr(0, i);
     const absl::string_view tail = romaji.substr(i);
-    for (const char& key : kInsertedKeys) {
-      add(head, absl::string_view(&key, 1), tail, kNonSwapPenalty);
+    // Numbers like "100" and "10:30" stay as they were typed.
+    const bool is_between_fixed_keys = !head.empty() && !tail.empty() &&
+                                       !IsCorrectableKey(head.back()) &&
+                                       !IsCorrectableKey(tail[0]);
+    if (!is_between_fixed_keys) {
+      for (const char& key : kInsertedKeys) {
+        add(head, absl::string_view(&key, 1), tail, kNonSwapPenalty);
+      }
     }
     if (tail.empty() || !IsCorrectableKey(tail[0])) {
       continue;

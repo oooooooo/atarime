@@ -416,5 +416,31 @@ TEST_F(TypingCorrectorUserDictionaryTest, UsesWordsAllowedByOptions) {
             "ありがとう");
 }
 
+TEST_F(TypingCorrectorUserDictionaryTest, DoesNotInsertKeysInNumbers) {
+  // Makes "10い0にん" more natural than "100にん", like "10位0人".
+  constexpr absl::string_view kKey = "10い0にん";
+  auto user_dictionary = std::make_unique<dictionary::MockUserDictionary>();
+  EXPECT_CALL(*user_dictionary, LookupPrefix(_, _)).Times(AnyNumber());
+  EXPECT_CALL(*user_dictionary, LookupPrefix(StrEq(kKey), _))
+      .WillRepeatedly([&](absl::string_view key,
+                          dictionary::DictionaryInterface::Callback* callback) {
+        callback->OnToken(
+            kKey, kKey,
+            dictionary::Token(kKey, "10位0人",
+                              dictionary::MockUserDictionary::kDefaultCost,
+                              dictionary::MockUserDictionary::kDefaultPosId,
+                              dictionary::MockUserDictionary::kDefaultPosId,
+                              dictionary::Token::USER_DICTIONARY));
+      });
+  absl::StatusOr<std::unique_ptr<engine::Modules>> modules =
+      engine::ModulesPresetBuilder()
+          .PresetUserDictionary(std::move(user_dictionary))
+          .Build(std::make_unique<testing::TestDataManager>());
+  CHECK_OK(modules);
+  const TypingCorrector corrector(**modules);
+
+  EXPECT_NE(corrector.Correct("100nin", "100にん", {}), kKey);
+}
+
 }  // namespace
 }  // namespace mozc
